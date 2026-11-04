@@ -546,3 +546,165 @@ def test_repeated_disable_reenable_cannot_evade_registration_limit(
         db.execute("SELECT mutation_count FROM reminder_push_devices").fetchone()[0]
         == 20
     )
+
+
+def test_saturated_stops_bound_noops_and_preserve_replay(app_client, subscription):
+    slug, client = app_client
+    for revision in range(store.MAX_MUTATIONS_PER_HOUR):
+        assert (
+            register(client, slug, subscription, revision, revision).status_code == 200
+        )
+    room_body = {"op_id": new_id(), "base_room_revision": 20}
+    room_stop = client.request("DELETE", PUSH.format(slug), json=room_body)
+    assert room_stop.status_code == 200
+    device_body = {"op_id": new_id(), "base_device_revision": 20}
+    device_stop = client.request(
+        "DELETE", PUSH.format(slug) + "/device", json=device_body
+    )
+    assert device_stop.status_code == 200
+    before = db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+    for _ in range(40):
+        room = client.request(
+            "DELETE",
+            PUSH.format(slug),
+            json={"op_id": new_id(), "base_room_revision": 22},
+        )
+        device = client.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={"op_id": new_id(), "base_device_revision": 21},
+        )
+        assert room.status_code == device.status_code == 429
+    assert (
+        db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+        == before
+    )
+    state = client.get(PUSH.format(slug)).json()["push"]
+    assert (state["room_revision"], state["device_revision"]) == (22, 21)
+    # Replays and reused-ID errors are decided before revision and rate checks.
+    assert (
+        client.request("DELETE", PUSH.format(slug), json=room_body).status_code == 200
+    )
+    assert (
+        client.request(
+            "DELETE", PUSH.format(slug) + "/device", json=device_body
+        ).status_code
+        == 200
+    )
+    assert (
+        client.request(
+            "DELETE", PUSH.format(slug), json={**room_body, "base_room_revision": 22}
+        ).json()["error"]["code"]
+        == "op_id_reused"
+    )
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={**device_body, "base_device_revision": 21},
+        ).json()["error"]["code"]
+        == "op_id_reused"
+    )
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug),
+            json={"op_id": new_id(), "base_room_revision": 20},
+        ).json()["error"]["code"]
+        == "revision_conflict"
+    )
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={"op_id": new_id(), "base_device_revision": 20},
+        ).json()["error"]["code"]
+        == "revision_conflict"
+    )
+    assert register(client, slug, subscription, 21, 22).status_code == 429
+    assert (
+        db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+        == before
+    )
+
+
+def test_noop_stops_before_registration_are_bounded(app_client):
+    slug, client = app_client
+    for revision in range(store.MAX_MUTATIONS_PER_HOUR):
+        result = client.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={"op_id": new_id(), "base_device_revision": revision},
+        )
+        assert result.status_code == 200
+    before = db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+    for _ in range(40):
+        assert (
+            client.request(
+                "DELETE",
+                PUSH.format(slug) + "/device",
+                json={"op_id": new_id(), "base_device_revision": 20},
+            ).status_code
+            == 429
+        )
+    assert (
+        db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+        == before
+    )
+    assert db.execute(
+        "SELECT revision, mutation_count FROM reminder_push_devices"
+    ).fetchone() == (20, 20)
+
+
+def test_device_stop_with_enabled_channel_and_no_endpoint_bypasses_limit(
+    app_client, subscription
+):
+    slug, client = app_client
+    for revision in range(store.MAX_MUTATIONS_PER_HOUR):
+        assert (
+            register(client, slug, subscription, revision, revision).status_code == 200
+        )
+    with transaction(write=True):
+        db.execute(
+            "UPDATE reminder_push_subscriptions SET active = 0, endpoint = NULL, p256dh = NULL, auth = NULL"
+        )
+    response = client.request(
+        "DELETE",
+        PUSH.format(slug) + "/device",
+        json={"op_id": new_id(), "base_device_revision": 20},
+    )
+    assert response.status_code == 200
+    assert not response.json()["push"]["room_enabled"]
+    assert (
+        db.execute("SELECT mutation_count FROM reminder_push_devices").fetchone()[0]
+        == 20
+    )
+
+
+def test_noop_room_stops_share_the_registration_budget(app_client, subscription):
+    slug, client = app_client
+    for revision in range(store.MAX_MUTATIONS_PER_HOUR):
+        result = client.request(
+            "DELETE",
+            PUSH.format(slug),
+            json={"op_id": new_id(), "base_room_revision": revision},
+        )
+        assert result.status_code == 200
+    assert register(client, slug, subscription, 0, 20).status_code == 429
+    before = db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug),
+            json={"op_id": new_id(), "base_room_revision": 20},
+        ).status_code
+        == 429
+    )
+    assert (
+        db.execute("SELECT count(*) FROM reminder_processed_ops").fetchone()[0]
+        == before
+    )
+    assert (
+        db.execute("SELECT mutation_count FROM reminder_push_devices").fetchone()[0]
+        == 20
+    )

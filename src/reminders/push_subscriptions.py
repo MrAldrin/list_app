@@ -16,8 +16,8 @@ from database_setup import db
 from reminders import identity
 from reminders.push_transport import PushSubscription
 
-# Bounded registrations across rooms and tabs. Replays and privacy opt-outs do
-# not consume slots; re-enabling always requires a counted registration.
+# Bound registrations and no-op stops across rooms and tabs. Effective privacy
+# stops and replays are exempt; re-enabling always requires a counted registration.
 MAX_MUTATIONS_PER_HOUR = 20
 
 
@@ -221,6 +221,19 @@ def _retire_locked(installation_id: int) -> None:
         "p256dh = NULL, auth = NULL, updated_at = ? "
         "WHERE installation_id = ? AND active = 1",
         (identity.stamp(identity.current_time()), installation_id),
+    )
+
+
+def device_stop_needed_locked(installation_id: int) -> bool:
+    """A stop is effective if any endpoint or room channel is still enabled."""
+    return (
+        _active_locked(installation_id) is not None
+        or db.execute(
+            "SELECT 1 FROM reminder_push_channels "
+            "WHERE installation_id = ? AND enabled = 1 LIMIT 1",
+            (installation_id,),
+        ).fetchone()
+        is not None
     )
 
 
