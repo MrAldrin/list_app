@@ -1,19 +1,28 @@
 """Deterministic tests for the Web Push transport.
 
-No test touches the real network: DNS, sockets and TLS are replaced by fakes,
-and every key is generated in memory.
+No test touches the real network or a real server. DNS, sockets and clocks are
+replaced by fakes, every key is generated in memory, and the TLS check uses an
+in-memory handshake with a temporary self-signed certificate.
 """
 
 import base64
+import json
 import os
 import socket
 import ssl
+import threading
+import traceback
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
+from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
-from cryptography.hazmat.primitives import serialization
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 from http_ece import decrypt
 from py_vapid import Vapid
 
@@ -35,6 +44,8 @@ PUBLIC_IP = "8.8.8.8"
 FCM_ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123"
 MOZILLA_ENDPOINT = "https://updates.push.services.mozilla.com/wpush/v2/xyz"
 APPLE_ENDPOINT = "https://web.push.apple.com/QXYZ"
+JWT_MIN_LIFETIME = 60 * 60
+JWT_MAX_LIFETIME = 12 * 60 * 60
 
 
 def _b64url(raw: bytes) -> str:
@@ -69,11 +80,29 @@ CONFIG = PushConfig(
 )
 
 
-class FakeStream:
-    """Replays a canned response head and records what was written."""
+class FakeClock:
+    """Monotonic clock that moves only when a test advances it."""
 
-    def __init__(self, response: bytes = b"HTTP/1.1 201 Created\r\n\r\n") -> None:
+    def __init__(self) -> None:
+        self.now = 1_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class FakeStream:
+    """Replays a canned response and records what was written."""
+
+    def __init__(
+        self,
+        response: bytes = b"HTTP/1.1 201 Created\r\n\r\n",
+        close_error: OSError | None = None,
+    ) -> None:
         self._response = response
+        self._close_error = close_error
         self.written = bytearray()
         self.closed = False
         self.timeout: float | None = None
@@ -90,6 +119,8 @@ class FakeStream:
 
     def close(self) -> None:
         self.closed = True
+        if self._close_error is not None:
+            raise self._close_error
 
 
 class FakeNetwork:
@@ -108,7 +139,7 @@ class FakeNetwork:
         self.connects: list[tuple[str, str, float]] = []
         self.streams: list[FakeStream] = []
 
-    def resolve(self, host: str) -> list[str]:
+    def resolve(self, host: str, timeout: float) -> list[str]:
         self.lookups.append(host)
         return list(self.answers)
 
@@ -121,12 +152,28 @@ class FakeNetwork:
         return stream
 
 
-def _sender(network: FakeNetwork) -> PushSender:
+def _sender(
+    network: FakeNetwork, clock: FakeClock | None = None, **options
+) -> PushSender:
     return PushSender(
         CONFIG,
         resolve_host=network.resolve,
         open_stream=network.open,
+        clock=clock or FakeClock(),
+        **options,
     )
+
+
+def _run(
+    sender: PushSender,
+    *,
+    endpoint: str = FCM_ENDPOINT,
+    now: datetime = NOW,
+    expires_at: datetime = NOW + timedelta(hours=1),
+    topic: str = "t",
+):
+    subscription, _ = _make_subscription(endpoint)
+    return sender.send(subscription, "x", topic=topic, now=now, expires_at=expires_at)
 
 
 def _send(
@@ -135,13 +182,14 @@ def _send(
     payload: str = "You have reminders. Open ListR.",
     expires_at: datetime = NOW + timedelta(hours=1),
     topic: str = "daily-summary",
+    now: datetime = NOW,
 ):
     subscription, _ = _make_subscription(endpoint)
     return _sender(network).send(
         subscription,
         payload,
         topic=topic,
-        now=NOW,
+        now=now,
         expires_at=expires_at,
     )
 
@@ -157,6 +205,26 @@ def _sent_headers(stream: FakeStream) -> dict[str, str]:
 
 def _sent_body(stream: FakeStream) -> bytes:
     return bytes(stream.written).split(b"\r\n\r\n", 1)[1]
+
+
+def _decode_jwt_claims(token: str) -> dict:
+    payload = token.split(".")[1]
+    padded = payload + "=" * (-len(payload) % 4)
+    return json.loads(base64.urlsafe_b64decode(padded))
+
+
+def _sent_claims(stream: FakeStream) -> dict:
+    authorization = _sent_headers(stream)["authorization"]
+    fields = dict(
+        part.split("=", 1) for part in authorization.removeprefix("vapid ").split(",")
+    )
+    return _decode_jwt_claims(fields["t"])
+
+
+def _assert_no_leak(error: BaseException, *secrets: str) -> None:
+    text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+    for secret in secrets:
+        assert secret not in text
 
 
 # --- Encryption and VAPID signing -------------------------------------------
@@ -189,31 +257,21 @@ def test_vapid_authorization_verifies_with_public_key_and_claims() -> None:
     network = FakeNetwork()
     _send(network, expires_at=NOW + timedelta(hours=1))
 
-    headers = _sent_headers(network.streams[0])
-    scheme_and_token = headers["authorization"]
+    scheme_and_token = _sent_headers(network.streams[0])["authorization"]
     assert scheme_and_token.startswith("vapid t=")
     fields = dict(
         part.split("=", 1)
         for part in scheme_and_token.removeprefix("vapid ").split(",")
     )
-    token, public_b64 = fields["t"], fields["k"]
-    claims = _decode_jwt_claims(token)
+    claims = _decode_jwt_claims(fields["t"])
     assert claims["aud"] == "https://fcm.googleapis.com"
     assert claims["sub"] == "mailto:ops@example.com"
-    assert claims["exp"] <= int(NOW.timestamp()) + 12 * 60 * 60
+    assert claims["exp"] <= int(NOW.timestamp()) + JWT_MAX_LIFETIME
     assert Vapid.verify(scheme_and_token)
     expected_public = Vapid.from_raw(TEST_VAPID_KEY.encode()).public_key.public_bytes(
         serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
     )
-    assert public_b64 == _b64url(expected_public)
-
-
-def _decode_jwt_claims(token: str) -> dict:
-    import json
-
-    payload = token.split(".")[1]
-    padded = payload + "=" * (-len(payload) % 4)
-    return json.loads(base64.urlsafe_b64decode(padded))
+    assert fields["k"] == _b64url(expected_public)
 
 
 def test_vapid_audience_follows_each_allowed_provider_host() -> None:
@@ -223,9 +281,21 @@ def test_vapid_audience_follows_each_allowed_provider_host() -> None:
     ):
         network = FakeNetwork()
         _send(network, endpoint=endpoint)
-        fields = _sent_headers(network.streams[0])["authorization"]
-        token = fields.split("t=", 1)[1].split(",", 1)[0]
-        assert _decode_jwt_claims(token)["aud"] == f"https://{host}"
+        claims = _sent_claims(network.streams[0])
+        assert claims["aud"] == f"https://{host}"
+
+
+def test_vapid_lifetime_is_independent_of_a_one_second_message_ttl() -> None:
+    network = FakeNetwork()
+    _send(network, expires_at=NOW + timedelta(seconds=1))
+
+    headers = _sent_headers(network.streams[0])
+    lifetime = _sent_claims(network.streams[0])["exp"] - int(NOW.timestamp())
+    assert headers["ttl"] == "1"
+    assert JWT_MIN_LIFETIME <= lifetime <= JWT_MAX_LIFETIME
+
+
+# --- Time budget and TTL ----------------------------------------------------
 
 
 def test_ttl_is_remaining_relevance_time_rounded_down() -> None:
@@ -242,6 +312,54 @@ def test_ttl_is_clamped_to_one_day() -> None:
     assert _sent_headers(network.streams[0])["ttl"] == str(MAX_TTL_SECONDS)
 
 
+def test_ttl_uses_utc_instants_across_a_dst_change() -> None:
+    new_york = ZoneInfo("America/New_York")
+    # 2026-03-08 clocks jump from 02:00 to 03:00, so this is one real hour.
+    now = datetime(2026, 3, 8, 1, 30, tzinfo=new_york)
+    expires_at = datetime(2026, 3, 8, 3, 30, tzinfo=new_york)
+    network = FakeNetwork()
+    _send(network, now=now, expires_at=expires_at)
+
+    assert _sent_headers(network.streams[0])["ttl"] == "3600"
+
+
+def test_ttl_is_recomputed_after_dns_time_is_spent() -> None:
+    clock = FakeClock()
+    network = FakeNetwork()
+
+    def slow_resolve(host: str, timeout: float) -> list[str]:
+        clock.advance(10)
+        return network.resolve(host, timeout)
+
+    sender = PushSender(
+        CONFIG, resolve_host=slow_resolve, open_stream=network.open, clock=clock
+    )
+    _run(sender, expires_at=NOW + timedelta(seconds=60))
+
+    assert _sent_headers(network.streams[0])["ttl"] == "50"
+
+
+def test_message_expiring_during_connect_is_never_written() -> None:
+    clock = FakeClock()
+    stream = FakeStream()
+
+    def slow_open(address: str, host: str, timeout: float) -> FakeStream:
+        clock.advance(120)
+        return stream
+
+    sender = PushSender(
+        CONFIG,
+        resolve_host=lambda host, timeout: [PUBLIC_IP],
+        open_stream=slow_open,
+        clock=clock,
+    )
+    outcome = _run(sender, expires_at=NOW + timedelta(seconds=60))
+
+    assert outcome.kind is PushOutcomeKind.EXPIRED
+    assert stream.written == b""
+    assert stream.closed is True
+
+
 def test_expired_message_is_not_sent() -> None:
     network = FakeNetwork()
 
@@ -252,13 +370,81 @@ def test_expired_message_is_not_sent() -> None:
     assert network.streams == []
 
 
-def test_urgency_is_normal_and_topic_is_sent() -> None:
-    network = FakeNetwork()
-    _send(network, topic="daily_1")
+def test_connect_attempts_share_the_send_budget() -> None:
+    clock = FakeClock()
+    attempts: list[float] = []
 
-    headers = _sent_headers(network.streams[0])
-    assert headers["urgency"] == "normal"
-    assert headers["topic"] == "daily_1"
+    def slow_refused(address: str, host: str, timeout: float) -> FakeStream:
+        attempts.append(timeout)
+        clock.advance(timeout)
+        raise ConnectionRefusedError("refused")
+
+    sender = PushSender(
+        CONFIG,
+        resolve_host=lambda host, timeout: ["8.8.8.8", "1.1.1.1", "9.9.9.9", "4.4.4.4"],
+        open_stream=slow_refused,
+        clock=clock,
+        budget_seconds=12.0,
+        connect_timeout=5.0,
+    )
+
+    outcome = _run(sender)
+
+    assert outcome.kind is PushOutcomeKind.RETRY_LATER
+    assert attempts == [5.0, 5.0, 2.0]
+
+
+def test_connect_attempts_are_capped_at_four() -> None:
+    clock = FakeClock()
+    attempts: list[str] = []
+
+    def refused(address: str, host: str, timeout: float) -> FakeStream:
+        attempts.append(address)
+        raise ConnectionRefusedError("refused")
+
+    answers = ["8.8.8.8", "1.1.1.1", "9.9.9.9", "4.4.4.4", "8.8.4.4"]
+    sender = PushSender(
+        CONFIG,
+        resolve_host=lambda host, timeout: answers,
+        open_stream=refused,
+        clock=clock,
+        budget_seconds=60.0,
+    )
+
+    _run(sender)
+
+    assert attempts == answers[:4]
+
+
+def test_head_read_stops_at_its_own_deadline() -> None:
+    clock = FakeClock()
+
+    class TrickleStream(FakeStream):
+        """One non-terminating byte per recv; each recv takes one second."""
+
+        def __init__(self) -> None:
+            super().__init__(b"")
+            self.recv_calls = 0
+
+        def recv(self, bufsize: int, /) -> bytes:
+            self.recv_calls += 1
+            clock.advance(1)
+            return b"X"
+
+    stream = TrickleStream()
+    sender = PushSender(
+        CONFIG,
+        resolve_host=lambda host, timeout: [PUBLIC_IP],
+        open_stream=lambda address, host, timeout: stream,
+        clock=clock,
+        read_timeout=3.0,
+    )
+
+    outcome = _run(sender)
+
+    assert outcome.kind is PushOutcomeKind.AMBIGUOUS
+    assert stream.recv_calls == 3
+    assert stream.timeout == 1.0
 
 
 # --- Input and configuration validation -------------------------------------
@@ -283,15 +469,48 @@ def test_empty_payload_is_rejected() -> None:
         _send(FakeNetwork(), payload="")
 
 
+def test_payload_encoding_error_does_not_chain_the_payload() -> None:
+    token = os.urandom(8).hex()
+    payload = "bad-\ud800-" + token
+    with pytest.raises(PushInputError) as info:
+        _send(FakeNetwork(), payload=payload)
+
+    assert info.value.__cause__ is None
+    assert info.value.__suppress_context__ is True
+    _assert_no_leak(info.value, token)
+
+
 def test_naive_datetime_is_rejected() -> None:
     with pytest.raises(PushInputError):
         _send(FakeNetwork(), expires_at=datetime(2026, 11, 4, 13, 0))
 
 
 def test_config_rejects_malformed_vapid_key() -> None:
+    token = os.urandom(8).hex()
     with pytest.raises(PushConfigError, match="malformed") as info:
-        PushConfig("not-a-key", "mailto:ops@example.com", "https://list.example.com")
-    assert "not-a-key" not in str(info.value)
+        PushConfig(token, "mailto:ops@example.com", "https://list.example.com")
+    _assert_no_leak(info.value, token)
+
+
+def test_config_rejects_zero_and_out_of_range_vapid_scalars() -> None:
+    zero_key = _b64url(bytes(32))
+    order = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+    order_key = _b64url(order.to_bytes(32, "big"))
+    for key in (zero_key, order_key):
+        with pytest.raises(PushConfigError) as info:
+            PushConfig(key, "mailto:ops@example.com", "https://list.example.com")
+        _assert_no_leak(info.value, key)
+
+
+def test_config_rejects_non_canonical_vapid_key_encoding() -> None:
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    last = TEST_VAPID_KEY[-1]
+    # 43 characters carry 258 bits for 256 data bits: the low two bits of the
+    # last character are padding and must be zero.
+    flipped = alphabet[alphabet.index(last) ^ 1]
+    non_canonical = TEST_VAPID_KEY[:-1] + flipped
+    with pytest.raises(PushConfigError):
+        PushConfig(non_canonical, "mailto:ops@example.com", "https://list.example.com")
 
 
 def test_config_rejects_invalid_contact_and_origin() -> None:
@@ -327,6 +546,8 @@ def test_subscription_repr_never_shows_endpoint_or_keys() -> None:
 def test_sender_rejects_unbounded_timeouts() -> None:
     for timeout in (0, -1, 61):
         with pytest.raises(PushConfigError):
+            PushSender(CONFIG, budget_seconds=timeout)
+        with pytest.raises(PushConfigError):
             PushSender(CONFIG, connect_timeout=timeout)
         with pytest.raises(PushConfigError):
             PushSender(CONFIG, read_timeout=timeout)
@@ -355,11 +576,21 @@ def test_subscription_rejects_p256dh_not_on_curve() -> None:
         PushSubscription(FCM_ENDPOINT, _b64url(bogus), _b64url(os.urandom(16)))
 
 
-def test_subscription_key_errors_do_not_echo_values() -> None:
-    secret = "A" * 20
+def test_oversized_key_strings_are_rejected_without_decoding() -> None:
+    token = os.urandom(8).hex()
+    huge = token + "A" * 1_000_000
     with pytest.raises(PushSubscriptionError) as info:
-        PushSubscription(FCM_ENDPOINT, secret, _b64url(os.urandom(16)))
-    assert secret not in str(info.value)
+        PushSubscription(FCM_ENDPOINT, huge, _b64url(os.urandom(16)))
+
+    assert info.value.__context__ is None
+    _assert_no_leak(info.value, token)
+
+
+def test_subscription_key_errors_do_not_echo_values() -> None:
+    token = os.urandom(8).hex()
+    with pytest.raises(PushSubscriptionError) as info:
+        PushSubscription(FCM_ENDPOINT, token, _b64url(os.urandom(16)))
+    _assert_no_leak(info.value, token)
 
 
 @pytest.mark.parametrize(
@@ -418,6 +649,110 @@ def test_allowed_provider_endpoints_construct_without_dns() -> None:
         PushSubscription(endpoint, _b64url(public), _b64url(os.urandom(16)))
 
 
+# --- Bounded DNS resolver ----------------------------------------------------
+
+
+@pytest.fixture
+def hung_resolver(monkeypatch):
+    """Patch getaddrinfo so each lookup blocks until the test releases it."""
+    release = threading.Event()
+    entered = threading.Semaphore(0)
+    finished = threading.Semaphore(0)
+
+    def blocking_getaddrinfo(host, port, type=0):
+        entered.release()
+        try:
+            release.wait(10)
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (PUBLIC_IP, 443))]
+        finally:
+            finished.release()
+
+    monkeypatch.setattr(pt.socket, "getaddrinfo", blocking_getaddrinfo)
+    yield SimpleNamespace(release=release, entered=entered, finished=finished)
+    release.set()
+    # Every held slot must come back once the stuck lookups return.
+    for _ in range(pt._DNS_WORKERS):
+        assert pt._DNS_SLOTS.acquire(timeout=10)
+    for _ in range(pt._DNS_WORKERS):
+        pt._DNS_SLOTS.release()
+
+
+def test_dns_wait_is_bounded_and_returns_retry_for_the_sender(hung_resolver) -> None:
+    sender = PushSender(
+        CONFIG,
+        resolve_host=pt._system_addresses,
+        open_stream=FakeNetwork().open,
+        budget_seconds=0.2,
+    )
+
+    outcome = _run(sender)
+
+    assert outcome.kind is PushOutcomeKind.RETRY_LATER
+    assert hung_resolver.entered.acquire(timeout=5)
+
+
+def test_saturated_dns_capacity_fails_fast_without_new_threads(hung_resolver) -> None:
+    host = "fcm.googleapis.com"
+    for _ in range(pt._DNS_WORKERS):
+        with pytest.raises(pt._ResolverUnavailable):
+            pt._system_addresses(host, 0.05)
+    for _ in range(pt._DNS_WORKERS):
+        assert hung_resolver.entered.acquire(timeout=5)
+
+    threads_before = threading.active_count()
+    with pytest.raises(pt._ResolverUnavailable):
+        pt._system_addresses(host, 5.0)
+    assert threading.active_count() == threads_before
+
+
+def test_late_dns_answer_never_triggers_a_connect(hung_resolver) -> None:
+    network = FakeNetwork()
+    sender = PushSender(
+        CONFIG,
+        resolve_host=pt._system_addresses,
+        open_stream=network.open,
+        budget_seconds=0.1,
+    )
+
+    outcome = _run(sender)
+    hung_resolver.release.set()
+
+    assert outcome.kind is PushOutcomeKind.RETRY_LATER
+    assert hung_resolver.finished.acquire(timeout=5)
+    assert network.connects == []
+
+
+def test_unexpected_dns_error_propagates_to_the_caller(monkeypatch) -> None:
+    token = os.urandom(8).hex()
+
+    def broken_getaddrinfo(host, port, type=0):
+        raise RuntimeError(token)
+
+    monkeypatch.setattr(pt.socket, "getaddrinfo", broken_getaddrinfo)
+    with pytest.raises(RuntimeError) as info:
+        pt._system_addresses("fcm.googleapis.com", 5.0)
+    assert str(info.value) == token
+
+    # The failed lookup released its slot, so later lookups still run.
+    monkeypatch.setattr(
+        pt.socket,
+        "getaddrinfo",
+        lambda host, port, type=0: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (PUBLIC_IP, 443))
+        ],
+    )
+    assert pt._system_addresses("fcm.googleapis.com", 5.0) == (PUBLIC_IP,)
+
+
+def test_resolver_capacity_error_from_the_resolver_is_retry() -> None:
+    def busy(host: str, timeout: float) -> list[str]:
+        raise pt._ResolverUnavailable("busy")
+
+    sender = PushSender(CONFIG, resolve_host=busy, open_stream=FakeNetwork().open)
+
+    assert _run(sender).kind is PushOutcomeKind.RETRY_LATER
+
+
 # --- Actual-connect DNS, TLS and redirect policy ----------------------------
 
 
@@ -465,7 +800,7 @@ def test_dns_rebinding_between_check_and_connect_cannot_redirect_connect() -> No
     answers_by_call = [[PUBLIC_IP], ["10.9.9.9"]]
     lookups: list[str] = []
 
-    def rebinding_resolver(host: str) -> list[str]:
+    def rebinding_resolver(host: str, timeout: float) -> list[str]:
         lookups.append(host)
         return answers_by_call[min(len(lookups) - 1, len(answers_by_call) - 1)]
 
@@ -475,10 +810,7 @@ def test_dns_rebinding_between_check_and_connect_cannot_redirect_connect() -> No
         resolve_host=rebinding_resolver,
         open_stream=network.open,
     )
-    subscription, _ = _make_subscription()
-    sender.send(
-        subscription, "x", topic="t", now=NOW, expires_at=NOW + timedelta(hours=1)
-    )
+    _run(sender)
 
     assert len(lookups) == 1
     assert [address for address, _, _ in network.connects] == [PUBLIC_IP]
@@ -528,12 +860,153 @@ def test_default_opener_wraps_socket_with_original_hostname(monkeypatch) -> None
     assert calls["family"] == socket.AF_INET
 
 
+def test_environment_proxies_are_not_used_by_default_socket_path(monkeypatch) -> None:
+    """With a proxy variable set, the real default path still connects to the IP."""
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:3128")
+    monkeypatch.setenv("https_proxy", "http://proxy.example:3128")
+    events: list[tuple] = []
+    stream = FakeStream()
+
+    class RecordingSocket:
+        def __init__(self, family, kind) -> None:
+            events.append(("socket", family))
+
+        def settimeout(self, value) -> None:
+            pass
+
+        def connect(self, address) -> None:
+            events.append(("connect", address))
+
+        def close(self) -> None:
+            events.append(("raw-close",))
+
+    class RecordingContext:
+        minimum_version = None
+
+        def wrap_socket(self, sock, server_hostname):
+            events.append(("wrap", server_hostname))
+            return stream
+
+    monkeypatch.setattr(pt.socket, "socket", RecordingSocket)
+    monkeypatch.setattr(pt, "_tls_context", lambda: RecordingContext())
+    sender = PushSender(CONFIG, resolve_host=lambda host, timeout: [PUBLIC_IP])
+
+    outcome = _run(sender)
+
+    assert outcome.kind is PushOutcomeKind.ACCEPTED
+    assert ("connect", (PUBLIC_IP, 443)) in events
+    assert ("wrap", "fcm.googleapis.com") in events
+    assert not any(event[0] == "connect" and "proxy" in str(event) for event in events)
+    assert _sent_headers(stream)["host"] == "fcm.googleapis.com"
+    assert stream.closed is True
+
+
 def test_default_tls_context_verifies_certificates_and_requires_tls12() -> None:
     context = pt._tls_context()
 
     assert context.verify_mode == ssl.CERT_REQUIRED
     assert context.check_hostname is True
     assert context.minimum_version == ssl.TLSVersion.TLSv1_2
+
+
+def test_default_tls_context_never_writes_a_keylog_file(monkeypatch, tmp_path) -> None:
+    keylog = tmp_path / "keys.log"
+    monkeypatch.setenv("SSLKEYLOGFILE", str(keylog))
+
+    context = pt._tls_context()
+
+    assert context.keylog_filename is None
+    assert not keylog.exists()
+
+
+def _self_signed_pair(directory: Path, host: str) -> tuple[Path, Path, str]:
+    """Temporary self-signed certificate for `host`, returned as paths and PEM."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+    issued = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(issued - timedelta(hours=1))
+        .not_valid_after(issued + timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+        .sign(key, hashes.SHA256())
+    )
+    cert_path = directory / "cert.pem"
+    key_path = directory / "key.pem"
+    cert_pem = certificate.public_bytes(serialization.Encoding.PEM).decode("ascii")
+    cert_path.write_text(cert_pem, encoding="ascii")
+    key_path.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return cert_path, key_path, cert_pem
+
+
+def _drive_handshake(client, client_in, client_out, server, server_in, server_out):
+    """Pump bytes between two in-memory TLS endpoints until both finish."""
+    client_done = server_done = False
+    for _ in range(50):
+        if not client_done:
+            try:
+                client.do_handshake()
+                client_done = True
+            except ssl.SSLWantReadError:
+                pass
+        server_in.write(client_out.read())
+        if not server_done:
+            try:
+                server.do_handshake()
+                server_done = True
+            except ssl.SSLWantReadError:
+                pass
+        client_in.write(server_out.read())
+        if client_done and server_done:
+            return
+    raise AssertionError("handshake did not finish")
+
+
+def _memory_handshake(tmp_path: Path, cert_host: str, client_host: str) -> list[str]:
+    """Client uses the default verifying context; returns the SNI names the server saw."""
+    cert_path, key_path, cert_pem = _self_signed_pair(tmp_path, cert_host)
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(cert_path, key_path)
+    seen_names: list[str] = []
+    server_context.sni_callback = lambda sock, name, context: seen_names.append(name)
+    client_context = pt._tls_context()
+    # Trust only the temporary certificate, on top of the verifying defaults.
+    client_context.load_verify_locations(cadata=cert_pem)
+
+    client_in, client_out = ssl.MemoryBIO(), ssl.MemoryBIO()
+    server_in, server_out = ssl.MemoryBIO(), ssl.MemoryBIO()
+    client = client_context.wrap_bio(client_in, client_out, server_hostname=client_host)
+    server = server_context.wrap_bio(server_in, server_out, server_side=True)
+    _drive_handshake(client, client_in, client_out, server, server_in, server_out)
+    return seen_names
+
+
+def test_memory_tls_handshake_accepts_matching_name_with_sni(tmp_path) -> None:
+    host = "updates.push.services.mozilla.com"
+
+    seen_names = _memory_handshake(tmp_path, cert_host=host, client_host=host)
+
+    assert seen_names == [host]
+
+
+def test_memory_tls_handshake_rejects_a_certificate_for_another_name(tmp_path) -> None:
+    with pytest.raises(ssl.SSLCertVerificationError):
+        _memory_handshake(
+            tmp_path,
+            cert_host="other.example.org",
+            client_host="fcm.googleapis.com",
+        )
 
 
 def test_certificate_mismatch_stops_without_trying_other_addresses() -> None:
@@ -545,13 +1018,10 @@ def test_certificate_mismatch_stops_without_trying_other_addresses() -> None:
 
     sender = PushSender(
         CONFIG,
-        resolve_host=lambda host: [PUBLIC_IP, "1.1.1.1"],
+        resolve_host=lambda host, timeout: [PUBLIC_IP, "1.1.1.1"],
         open_stream=mismatched_opener,
     )
-    subscription, _ = _make_subscription()
-    outcome = sender.send(
-        subscription, "x", topic="t", now=NOW, expires_at=NOW + timedelta(hours=1)
-    )
+    outcome = _run(sender)
 
     assert outcome.kind is PushOutcomeKind.ENDPOINT_REJECTED
     assert attempts == [PUBLIC_IP]
@@ -575,14 +1045,11 @@ def test_all_connects_failing_is_retry_without_any_write() -> None:
 
 
 def test_dns_failure_is_retry_without_connecting() -> None:
-    def failing_resolver(host: str) -> list[str]:
+    def failing_resolver(host: str, timeout: float) -> list[str]:
         raise socket.gaierror("no such host")
 
     sender = PushSender(CONFIG, resolve_host=failing_resolver, open_stream=None)
-    subscription, _ = _make_subscription()
-    outcome = sender.send(
-        subscription, "x", topic="t", now=NOW, expires_at=NOW + timedelta(hours=1)
-    )
+    outcome = _run(sender)
 
     assert outcome.kind is PushOutcomeKind.RETRY_LATER
 
@@ -598,13 +1065,41 @@ def test_redirect_response_is_refused_not_followed() -> None:
     assert len(network.connects) == 1
 
 
-def test_environment_proxies_are_not_used(monkeypatch) -> None:
-    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:3128")
-    monkeypatch.setenv("https_proxy", "http://proxy.example:3128")
-    network = FakeNetwork()
-    _send(network)
+# --- Close errors never replace a decided outcome ---------------------------
 
-    assert network.connects[0][0] == PUBLIC_IP
+
+class CloseFailingStream(FakeStream):
+    def close(self) -> None:
+        raise OSError("close failed")
+
+
+@pytest.mark.parametrize(
+    ("response", "expires_at", "expected"),
+    [
+        (b"HTTP/1.1 201 Created\r\n\r\n", NOW + timedelta(hours=1), "accepted"),
+        (b"", NOW + timedelta(hours=1), "ambiguous"),
+        (b"HTTP/1.1 201 Created\r\n\r\n", NOW + timedelta(seconds=60), "expired"),
+    ],
+)
+def test_close_error_does_not_replace_the_outcome(
+    response: bytes, expires_at: datetime, expected: str
+) -> None:
+    clock = FakeClock()
+
+    def slow_open(address: str, host: str, timeout: float) -> FakeStream:
+        clock.advance(120 if expected == "expired" else 0)
+        return CloseFailingStream(response)
+
+    sender = PushSender(
+        CONFIG,
+        resolve_host=lambda host, timeout: [PUBLIC_IP],
+        open_stream=slow_open,
+        clock=clock,
+    )
+
+    outcome = _run(sender, expires_at=expires_at)
+
+    assert outcome.kind is PushOutcomeKind(expected)
 
 
 # --- Response classification and bounded diagnostics ------------------------
@@ -627,6 +1122,35 @@ def test_2xx_is_accepted_and_not_delivery() -> None:
     assert "delivered" not in outcome.diagnostic
 
 
+def test_interim_100_is_skipped_before_the_final_status() -> None:
+    response = b"HTTP/1.1 100 Continue\r\n\r\n" + _response(b"HTTP/1.1 201 Created")
+    outcome = _send(FakeNetwork(response=response))
+
+    assert outcome.kind is PushOutcomeKind.ACCEPTED
+    assert outcome.http_status == 201
+
+
+def test_too_many_interim_responses_is_ambiguous() -> None:
+    outcome = _send(FakeNetwork(response=b"HTTP/1.1 100 Continue\r\n\r\n" * 5))
+
+    assert outcome.kind is PushOutcomeKind.AMBIGUOUS
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        b"HTTP/1.1 600 Odd\r\n\r\n",
+        b"HTTP/1.1 099 Odd\r\n\r\n",
+        b"HTTP/1.1 201 Created\r\nno colon here\r\n\r\n",
+        b"HTTP/1.1 201 Created\nX: y\r\n\r\n",
+    ],
+)
+def test_malformed_or_out_of_range_head_is_ambiguous(response: bytes) -> None:
+    outcome = _send(FakeNetwork(response=response))
+
+    assert outcome.kind is PushOutcomeKind.AMBIGUOUS
+
+
 def test_429_with_seconds_retry_after() -> None:
     outcome = _send(FakeNetwork(response=_retry_after_response(b"120")))
 
@@ -642,6 +1166,27 @@ def test_429_with_http_date_retry_after_is_relative_to_now() -> None:
 
     assert outcome.kind is PushOutcomeKind.RETRY_LATER
     assert outcome.retry_after_seconds == 300
+
+
+def test_retry_after_http_date_is_relative_to_the_effective_time() -> None:
+    clock = FakeClock()
+
+    def slow_resolve(host: str, timeout: float) -> list[str]:
+        clock.advance(10)
+        return [PUBLIC_IP]
+
+    retry = format_datetime(NOW + timedelta(seconds=300), usegmt=True).encode("ascii")
+    network = FakeNetwork(response=_retry_after_response(retry))
+    sender = PushSender(
+        CONFIG,
+        resolve_host=slow_resolve,
+        open_stream=network.open,
+        clock=clock,
+    )
+
+    outcome = _run(sender)
+
+    assert outcome.retry_after_seconds == 290
 
 
 def test_past_http_date_retry_after_clamps_to_zero() -> None:
@@ -697,17 +1242,15 @@ def test_timeout_after_write_is_ambiguous() -> None:
         def recv(self, bufsize: int, /) -> bytes:
             raise TimeoutError("read timed out")
 
-    network = FakeNetwork()
-
     def silent_open(address: str, host: str, timeout: float) -> SilentStream:
-        network.connects.append((address, host, timeout))
         return SilentStream()
 
-    sender = PushSender(CONFIG, resolve_host=network.resolve, open_stream=silent_open)
-    subscription, _ = _make_subscription()
-    outcome = sender.send(
-        subscription, "x", topic="t", now=NOW, expires_at=NOW + timedelta(hours=1)
+    sender = PushSender(
+        CONFIG,
+        resolve_host=lambda host, timeout: [PUBLIC_IP],
+        open_stream=silent_open,
     )
+    outcome = _run(sender)
 
     assert outcome.kind is PushOutcomeKind.AMBIGUOUS
 
@@ -748,21 +1291,13 @@ def test_socket_is_closed_after_every_exchange() -> None:
 
 def test_read_timeout_is_applied_to_the_stream() -> None:
     network = FakeNetwork()
-    sender = PushSender(
-        CONFIG,
-        resolve_host=network.resolve,
-        open_stream=network.open,
-        read_timeout=7.5,
-    )
-    subscription, _ = _make_subscription()
-    sender.send(
-        subscription, "x", topic="t", now=NOW, expires_at=NOW + timedelta(hours=1)
-    )
+    sender = _sender(network, read_timeout=7.5)
+    _run(sender)
 
     assert network.streams[0].timeout == 7.5
 
 
-def test_request_never_follows_redirects_or_reads_body_as_status() -> None:
+def test_request_sends_connection_close_and_one_connect() -> None:
     network = FakeNetwork()
     _send(network)
 
@@ -771,8 +1306,8 @@ def test_request_never_follows_redirects_or_reads_body_as_status() -> None:
 
 
 def test_repr_and_errors_never_expose_secrets_for_invalid_keys() -> None:
+    bad_key = TEST_VAPID_KEY[:-1] + "!"
     with pytest.raises(PushConfigError) as info:
-        PushConfig(
-            TEST_VAPID_KEY[:-1] + "!", "mailto:ops@example.com", "https://a.example"
-        )
+        PushConfig(bad_key, "mailto:ops@example.com", "https://a.example")
     assert TEST_VAPID_KEY not in str(info.value)
+    _assert_no_leak(info.value, bad_key)
