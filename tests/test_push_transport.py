@@ -360,6 +360,56 @@ def test_message_expiring_during_connect_is_never_written() -> None:
     assert stream.closed is True
 
 
+def _slow_signer(sender: PushSender, clock: FakeClock, delay: float) -> None:
+    """Make signing take `delay` seconds on the fake clock, after the real signature."""
+    real_sign = sender._vapid.sign
+
+    def sign(claims: dict) -> dict:
+        signed = real_sign(claims)
+        clock.advance(delay)
+        return signed
+
+    sender._vapid.sign = sign  # type: ignore[method-assign]
+
+
+def test_signer_delay_past_relevance_writes_nothing() -> None:
+    clock = FakeClock()
+    network = FakeNetwork()
+    sender = _sender(network, clock=clock)
+    _slow_signer(sender, clock, delay=70)
+
+    outcome = _run(sender, expires_at=NOW + timedelta(seconds=60))
+
+    assert outcome.kind is PushOutcomeKind.EXPIRED
+    assert network.streams[0].written == b""
+    assert network.streams[0].closed is True
+
+
+def test_signer_delay_past_send_budget_writes_nothing() -> None:
+    clock = FakeClock()
+    network = FakeNetwork()
+    sender = _sender(network, clock=clock, budget_seconds=60.0)
+    _slow_signer(sender, clock, delay=65)
+
+    outcome = _run(sender, expires_at=NOW + timedelta(seconds=300))
+
+    assert outcome.kind is PushOutcomeKind.RETRY_LATER
+    assert network.streams[0].written == b""
+    assert network.streams[0].closed is True
+
+
+def test_signer_delay_within_budget_shrinks_the_emitted_ttl() -> None:
+    clock = FakeClock()
+    network = FakeNetwork()
+    sender = _sender(network, clock=clock, budget_seconds=60.0)
+    _slow_signer(sender, clock, delay=10)
+
+    outcome = _run(sender, expires_at=NOW + timedelta(seconds=60))
+
+    assert outcome.kind is PushOutcomeKind.ACCEPTED
+    assert _sent_headers(network.streams[0])["ttl"] == "50"
+
+
 def test_expired_message_is_not_sent() -> None:
     network = FakeNetwork()
 

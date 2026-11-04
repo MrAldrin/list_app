@@ -6,6 +6,10 @@ returns a typed `PushOutcome`. It has no retry loop, scheduler, quota or
 database access. `PushConfig.app_origin` is validated for the caller; the
 transport does not read it.
 
+Caller contract: callers revalidate the saved room grant, room/list/item state,
+quiet hours, pause, quota and spacing reservations immediately before dispatch,
+outside any database lock. This module does not check those.
+
 Delivery claims: ACCEPTED means the provider accepted the message. It does not
 mean delivered, displayed or read. AMBIGUOUS means the request was written but
 no final response arrived, so the provider may already have accepted it. A
@@ -742,27 +746,24 @@ class PushSender:
         body: bytes,
         topic: str,
     ) -> PushOutcome:
-        # The TTL and the authorization are computed here, just before the write.
+        # Signing reads the clock and can take time, so the TTL and the budget
+        # are checked again after it, immediately before the write.
+        authorization = self._authorization(endpoint.host, timeline)
         ttl = timeline.ttl_seconds()
         if ttl == 0:
             return PushOutcome(
                 PushOutcomeKind.EXPIRED, diagnostic="expired before write"
             )
         try:
-            stream.settimeout(timeline.stage_timeout(self._read_timeout))
-            request = _build_request(
-                endpoint,
-                body,
-                ttl,
-                topic,
-                self._authorization(endpoint.host, timeline),
-            )
-        except (OSError, _BudgetExhausted):
+            write_timeout = timeline.stage_timeout(self._read_timeout)
+        except _BudgetExhausted:
             return PushOutcome(
                 PushOutcomeKind.RETRY_LATER,
                 diagnostic="send budget ended before the write",
             )
+        request = _build_request(endpoint, body, ttl, topic, authorization)
         try:
+            stream.settimeout(write_timeout)
             stream.sendall(request)
             status, retry_after = _read_response_head(
                 stream, timeline, self._read_timeout
