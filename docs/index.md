@@ -21,6 +21,7 @@ copying it.
 
 - [Local setup and app development](../README.md)
 - [Deployment, backups, and recovery](deployment.md)
+- [External reminder restore-state helper](reminder-restore-state.md)
 - Tests: [real browsers](browser-testing.md) and
   [Android emulator](android-emulator-testing.md)
 - [Scope and approval gates](scope.md)
