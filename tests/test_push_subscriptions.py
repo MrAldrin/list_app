@@ -4,7 +4,7 @@ import base64
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from api_helpers import new_id
+from api_helpers import create_list, new_id
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
@@ -309,4 +309,240 @@ def test_device_cookie_alone_and_share_no_authority(app_client, subscription):
     assert (
         db.execute("SELECT count(*) FROM reminder_push_subscriptions").fetchone()[0]
         == 0
+    )
+
+
+def second_enrolled_room(client, home_password_hash):
+    slug = "second-room"
+    db.execute(
+        "INSERT INTO rooms (name, slug, password_hash) VALUES (?, ?, ?)",
+        ("Second", slug, home_password_hash),
+    )
+    db.commit()
+    assert (
+        client.post(
+            f"/api/v1/rooms/{slug}/session", json={"password": "pw"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/v1/rooms/{slug}/reminders/enrollment", json={"op_id": new_id()}
+        ).status_code
+        == 200
+    )
+    return slug
+
+
+def test_saturated_optouts_replay_and_reenable_stays_limited(
+    app_client, subscription, home_password_hash
+):
+    slug, client = app_client
+    second = second_enrolled_room(client, home_password_hash)
+    assert register(client, slug, subscription).status_code == 200
+    assert register(client, second, subscription, 1, 0).status_code == 200
+    for revision in range(2, store.MAX_MUTATIONS_PER_HOUR):
+        assert (
+            register(client, slug, subscription, revision, revision - 1).status_code
+            == 200
+        )
+    op = new_id()
+    body = {"op_id": op, "base_room_revision": 19}
+    first = client.request("DELETE", PUSH.format(slug), json=body)
+    assert first.status_code == 200
+    assert not first.json()["push"]["room_enabled"]
+    assert client.get(PUSH.format(second)).json()["push"]["effective"]
+    assert client.request("DELETE", PUSH.format(slug), json=body).json() == first.json()
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug),
+            json={"op_id": new_id(), "base_room_revision": 19},
+        ).status_code
+        == 409
+    )
+    assert register(client, slug, subscription, 20, 20).status_code == 429
+    stop_body = {"op_id": new_id(), "base_device_revision": 20}
+    stopped = client.request("DELETE", PUSH.format(slug) + "/device", json=stop_body)
+    assert stopped.status_code == 200
+    assert not stopped.json()["push"]["subscribed"]
+    assert not client.get(PUSH.format(second)).json()["push"]["room_enabled"]
+    assert (
+        client.request("DELETE", PUSH.format(slug) + "/device", json=stop_body).json()
+        == stopped.json()
+    )
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={"op_id": new_id(), "base_device_revision": 20},
+        ).status_code
+        == 409
+    )
+    assert register(client, second, subscription, 21, 2).status_code == 429
+    assert db.execute(
+        "SELECT active, endpoint, p256dh, auth FROM reminder_push_subscriptions"
+    ).fetchone() == (0, None, None, None)
+    assert (
+        db.execute("SELECT mutation_count FROM reminder_push_devices").fetchone()[0]
+        == 20
+    )
+
+
+def test_stop_before_any_registration_still_advances_revision(app_client):
+    slug, client = app_client
+    body = {"op_id": new_id(), "base_device_revision": 0}
+    first = client.request("DELETE", PUSH.format(slug) + "/device", json=body)
+    assert first.status_code == 200
+    assert first.json()["push"]["device_revision"] == 1
+    assert (
+        client.request("DELETE", PUSH.format(slug) + "/device", json=body).json()
+        == first.json()
+    )
+    assert (
+        client.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={"op_id": new_id(), "base_device_revision": 0},
+        ).status_code
+        == 409
+    )
+
+
+def test_share_link_only_does_not_authorize_push(app_client, subscription):
+    slug, client = app_client
+    room_id = db.execute("SELECT id FROM rooms WHERE slug = ?", (slug,)).fetchone()[0]
+    list_id, _ = create_list("Shared", room_id)
+    token = db.execute(
+        "SELECT share_token FROM lists WHERE id = ?", (list_id,)
+    ).fetchone()[0]
+    public = TestClient(
+        client.app,
+        base_url="https://testserver",
+        headers={"Origin": "https://testserver"},
+    )
+    assert public.get(f"/api/v1/share/{token}/changes?since=0").status_code == 200
+    assert public.get(PUSH.format(slug)).status_code == 401
+    assert register(public, slug, subscription).status_code == 401
+    assert (
+        public.request(
+            "DELETE",
+            PUSH.format(slug) + "/device",
+            json={"op_id": new_id(), "base_device_revision": 0},
+        ).status_code
+        == 401
+    )
+
+
+def test_registration_replay_after_grant_revoked_is_denied(app_client, subscription):
+    slug, client = app_client
+    op = new_id()
+    assert register(client, slug, subscription, op=op).status_code == 200
+    with transaction(write=True):
+        db.execute("UPDATE reminder_enrollments SET status = 'revoked'")
+    response = register(client, slug, subscription, op=op)
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "needs_resume"
+    assert not client.get(PUSH.format(slug)).json()["push"]["effective"]
+
+
+def test_registration_operation_id_cannot_cross_rooms(
+    app_client, subscription, home_password_hash
+):
+    slug, client = app_client
+    second = second_enrolled_room(client, home_password_hash)
+    op = new_id()
+    assert register(client, slug, subscription, op=op).status_code == 200
+    response = register(client, second, subscription, op=op)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "op_id_reused"
+    assert not client.get(PUSH.format(second)).json()["push"]["room_enabled"]
+
+
+def test_ownership_conflict_rolls_back_rate_and_op_record(app_client, subscription):
+    slug, owner = app_client
+    assert register(owner, slug, subscription).status_code == 200
+    other = TestClient(
+        owner.app,
+        base_url="https://testserver",
+        headers={"Origin": "https://testserver"},
+    )
+    assert (
+        other.post(f"/api/v1/rooms/{slug}/session", json={"password": "pw"}).status_code
+        == 200
+    )
+    assert (
+        other.post(
+            f"/api/v1/rooms/{slug}/reminders/enrollment",
+            json={"op_id": new_id(), "timezone": "UTC"},
+        ).status_code
+        == 200
+    )
+    op = new_id()
+    assert register(other, slug, subscription, op=op).status_code == 409
+    assert db.execute("SELECT count(*) FROM reminder_push_devices").fetchone()[0] == 1
+    assert (
+        db.execute(
+            "SELECT count(*) FROM reminder_processed_ops WHERE op_id = ?", (op,)
+        ).fetchone()[0]
+        == 0
+    )
+    assert (
+        register(
+            other, slug, {**subscription, "endpoint": ENDPOINT + "-other"}, op=op
+        ).status_code
+        == 200
+    )
+
+
+def test_concurrent_competing_registrations_have_one_winner(app_client, subscription):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    slug, client = app_client
+    barrier = Barrier(2)
+
+    def attempt(suffix):
+        browser = TestClient(
+            client.app,
+            base_url="https://testserver",
+            headers={"Origin": "https://testserver"},
+        )
+        browser.cookies.update(client.cookies)
+        barrier.wait(timeout=5)
+        return register(
+            browser, slug, {**subscription, "endpoint": ENDPOINT + suffix}
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(attempt, ["-one", "-two"]))
+    assert sorted(results) == [200, 409]
+    assert (
+        db.execute(
+            "SELECT count(*) FROM reminder_push_subscriptions WHERE active = 1"
+        ).fetchone()[0]
+        == 1
+    )
+    assert db.execute(
+        "SELECT revision, mutation_count FROM reminder_push_devices"
+    ).fetchone() == (1, 1)
+
+
+def test_repeated_disable_reenable_cannot_evade_registration_limit(
+    app_client, subscription
+):
+    slug, client = app_client
+    for n in range(store.MAX_MUTATIONS_PER_HOUR):
+        assert register(client, slug, subscription, n, n * 2).status_code == 200
+        response = client.request(
+            "DELETE",
+            PUSH.format(slug),
+            json={"op_id": new_id(), "base_room_revision": n * 2 + 1},
+        )
+        assert response.status_code == 200
+    assert register(client, slug, subscription, 20, 40).status_code == 429
+    assert not client.get(PUSH.format(slug)).json()["push"]["effective"]
+    assert (
+        db.execute("SELECT mutation_count FROM reminder_push_devices").fetchone()[0]
+        == 20
     )

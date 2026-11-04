@@ -142,7 +142,6 @@ def disable_push_room(slug: str, request: Request, body: JsonBody) -> dict:
         def run() -> dict:
             view = subscriptions.view_locked(installation_id, room.room_id)
             _revision(view["room_revision"], data.base_room_revision)
-            _count_mutation(installation_id)
             subscriptions.disable_room_locked(installation_id, room.room_id)
             return _result(installation_id, room.room_id)
 
@@ -174,7 +173,6 @@ def disable_push_device(slug: str, request: Request, body: JsonBody) -> dict:
         def run() -> dict:
             view = subscriptions.view_locked(installation_id, room.room_id)
             _revision(view["device_revision"], data.base_device_revision)
-            _count_mutation(installation_id)
             subscriptions.disable_device_locked(installation_id)
             return {
                 "device_revision": subscriptions.view_locked(

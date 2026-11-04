@@ -16,8 +16,8 @@ from database_setup import db
 from reminders import identity
 from reminders.push_transport import PushSubscription
 
-# Bounded successful new mutations, shared across rooms and tabs. Replays do not
-# consume another slot. Reads and provider invalidation do not consume slots.
+# Bounded registrations across rooms and tabs. Replays and privacy opt-outs do
+# not consume slots; re-enabling always requires a counted registration.
 MAX_MUTATIONS_PER_HOUR = 20
 
 
@@ -226,6 +226,11 @@ def _retire_locked(installation_id: int) -> None:
 
 def disable_device_locked(installation_id: int) -> None:
     """Stop all phone channels of this installation, without reading other rooms."""
+    # A first stop still advances the device revision, even without a subscription.
+    db.execute(
+        "INSERT OR IGNORE INTO reminder_push_devices (installation_id) VALUES (?)",
+        (installation_id,),
+    )
     _retire_locked(installation_id)
     db.execute(
         "UPDATE reminder_push_devices SET revision = revision + 1 "
