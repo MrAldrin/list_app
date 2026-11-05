@@ -1,0 +1,147 @@
+export const GENERIC_TITLE = 'ListR';
+export const GENERIC_BODY = 'You have reminders. Open ListR.';
+
+const GROUP_ID = /^[A-Za-z0-9_-]{24}$/;
+
+function safeRoomPath(pathname: string): boolean {
+	if (!pathname.startsWith('/room/')) return false;
+	const segment = pathname.slice('/room/'.length);
+	try {
+		const slug = decodeURIComponent(segment);
+		return (
+			slug.length > 0 &&
+			slug.length <= 256 &&
+			slug !== '.' &&
+			slug !== '..' &&
+			!['/', '\\', '%', '?', '#'].some((char) => slug.includes(char)) &&
+			![...slug].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) &&
+			encodeURIComponent(slug) === segment
+		);
+	} catch {
+		return false;
+	}
+}
+
+type Privacy = 'generic' | 'private';
+type PushData = { version: 1; id: string; privacy: Privacy };
+export type ReminderEnvelope = {
+	web_push: 8030;
+	notification: { title: string; body: string; navigate: string; tag: string; data: PushData };
+};
+
+function record(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function safeReminderTarget(value: unknown, origin: string): string | null {
+	if (typeof value !== 'string') return null;
+	try {
+		const url = new URL(value, origin);
+		if (url.origin !== origin || url.username || url.password || url.search || url.hash)
+			return null;
+		if (url.pathname !== '/' && !safeRoomPath(url.pathname)) return null;
+		// Reject alternate spellings, relative paths and URL normalization.
+		if (value !== url.href && value !== url.pathname) return null;
+		return url.href;
+	} catch {
+		return null;
+	}
+}
+
+function text(value: unknown, max: number): value is string {
+	return (
+		typeof value === 'string' &&
+		value.trim() === value &&
+		value.length > 0 &&
+		value.length <= max &&
+		![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+	);
+}
+
+export function buildReminderEnvelope(input: {
+	origin: string;
+	target: string;
+	id: string;
+	privateContent?: { title: string; body: string };
+	allowPrivate?: boolean;
+}): ReminderEnvelope {
+	let canonicalOrigin: URL;
+	try {
+		canonicalOrigin = new URL(input.origin);
+	} catch {
+		throw new Error('Invalid canonical origin');
+	}
+	if (
+		canonicalOrigin.protocol !== 'https:' ||
+		canonicalOrigin.origin !== input.origin ||
+		canonicalOrigin.username ||
+		canonicalOrigin.password
+	)
+		throw new Error('Invalid canonical origin');
+	const target = safeReminderTarget(input.target, input.origin);
+	if (!target || !GROUP_ID.test(input.id)) throw new Error('Invalid reminder target or group');
+	if (
+		input.privateContent &&
+		(!input.allowPrivate ||
+			!text(input.privateContent.title, 80) ||
+			!text(input.privateContent.body, 240))
+	)
+		throw new Error('Invalid private reminder content');
+	return {
+		web_push: 8030,
+		notification: {
+			title: input.privateContent?.title ?? GENERIC_TITLE,
+			body: input.privateContent?.body ?? GENERIC_BODY,
+			navigate: target,
+			tag: input.id,
+			data: { version: 1, id: input.id, privacy: input.privateContent ? 'private' : 'generic' }
+		}
+	};
+}
+
+export function parseReminderEnvelope(value: unknown, origin: string): ReminderEnvelope | null {
+	if (!record(value) || value.web_push !== 8030 || !record(value.notification)) return null;
+	const n = value.notification;
+	if (
+		!record(n.data) ||
+		n.data.version !== 1 ||
+		(n.data.privacy !== 'generic' && n.data.privacy !== 'private') ||
+		typeof n.data.id !== 'string' ||
+		n.tag !== n.data.id
+	)
+		return null;
+	try {
+		const built = buildReminderEnvelope({
+			origin,
+			target: n.navigate as string,
+			id: n.data.id,
+			...(n.data.privacy === 'private'
+				? {
+						allowPrivate: true,
+						privateContent: { title: n.title as string, body: n.body as string }
+					}
+				: {})
+		});
+		if (n.title !== built.notification.title || n.body !== built.notification.body) return null;
+		return built;
+	} catch {
+		return null;
+	}
+}
+
+export function fallbackReminder(origin: string): { title: string; options: NotificationOptions } {
+	return {
+		title: GENERIC_TITLE,
+		options: { body: GENERIC_BODY, data: { target: new URL('/', origin).href } }
+	};
+}
+
+export function reminderNotification(
+	value: unknown,
+	origin: string
+): { title: string; options: NotificationOptions } {
+	const envelope = parseReminderEnvelope(value, origin);
+	if (!envelope) return fallbackReminder(origin);
+	const n = envelope.notification;
+	return { title: n.title, options: { body: n.body, tag: n.tag, data: { target: n.navigate } } };
+}

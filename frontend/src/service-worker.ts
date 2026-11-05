@@ -3,11 +3,23 @@ import { assets, immutable, prerendered } from '$app/manifest';
 import { resolve } from '$app/paths';
 import { self } from '$app/service-worker';
 import { isNetworkOnlyNavigation, SKIP_WAITING } from './lib/worker-routes';
+import { handleReminderClick, handleReminderPush } from './lib/reminder-push-worker';
 
 const CACHE_PREFIX = 'listr-app-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${version}`;
 const ORIGIN = self.location.origin;
 const APP_SHELL = new URL(resolve('/'), ORIGIN).href;
+
+const reminderWorker = {
+	origin: ORIGIN,
+	showNotification: (title: string, options: NotificationOptions) =>
+		self.registration.showNotification(title, options),
+	matchWindows: () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+	openWindow: (url: string) => self.clients.openWindow(url)
+};
+
+self.addEventListener('push', (event) => handleReminderPush(event, reminderWorker));
+self.addEventListener('notificationclick', (event) => handleReminderClick(event, reminderWorker));
 
 function isApiPath(pathname: string): boolean {
 	return pathname === '/api' || pathname.startsWith('/api/');

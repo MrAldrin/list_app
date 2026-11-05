@@ -20,6 +20,7 @@ copying it.
 ## Development and operations
 
 - [Local setup and app development](../README.md)
+- [Reminder push payload contract](reminder-push-contract.md)
 - [Deployment, backups, and recovery](deployment.md)
 - Tests: [real browsers](browser-testing.md) and
   [Android emulator](android-emulator-testing.md)
