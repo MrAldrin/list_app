@@ -116,6 +116,16 @@ describe('worker event handlers', () => {
 			expect(worker.showNotification.mock.calls[0]?.[1].body).toBe(GENERIC_BODY);
 		}
 	});
+	it('propagates a failed imperative display through the event lifetime', async () => {
+		const worker = environment();
+		const failure = new Error('notification display failed');
+		worker.showNotification.mockRejectedValue(failure);
+		const promises: Promise<unknown>[] = [];
+		handleReminderPush({ data: null, waitUntil: (promise) => promises.push(promise) }, worker);
+		expect(worker.showNotification).toHaveBeenCalledOnce();
+		expect(promises).toHaveLength(1);
+		await expect(Promise.all(promises)).rejects.toBe(failure);
+	});
 	it('does not display a second notification for a declarative proposed notification', () => {
 		const worker = environment();
 		const waitUntil = vi.fn();

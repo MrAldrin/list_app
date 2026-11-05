@@ -1,10 +1,12 @@
 # Reminder push payload contract
 
-This contract describes the existing service worker's isolated push handling. It
-is not connected to a sender or phone enrollment yet. A future sender must use
-the validated builder contract before encryption, with the configured canonical
-HTTPS origin, never an incoming Host header. Never put credentials, share tokens,
-privileged actions or arbitrary URLs in a payload.
+This contract describes the existing service worker's isolated push handling.
+The current payload builder is TypeScript only; it is not connected to the
+Python sender or phone enrollment. Before every encryption, a future Python
+sender must implement equivalent validation using the configured canonical HTTPS
+origin, never an incoming Host header. Cross-language parity tests must cover
+origin, target, group ID, privacy and field bounds. Never put credentials, share
+tokens, privileged actions or arbitrary URLs in a payload.
 
 The JSON envelope is declarative Web Push (`web_push: 8030`). Its notification
 has `title`, `body`, an absolute `navigate` URL, `tag`, and `data`. The data is
