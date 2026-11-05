@@ -94,8 +94,10 @@ def build_reminder_envelope(
     navigate = safe_reminder_target(target, origin)
     if navigate is None or not isinstance(id, str) or not GROUP_ID.fullmatch(id):
         raise ValueError("Invalid reminder target or group")
+    if type(allow_private) is not bool:
+        raise ValueError("Invalid private reminder opt-in")
     if private_content is not None and (
-        not allow_private
+        allow_private is not True
         or not isinstance(private_content, dict)
         or not _text(private_content.get("title"), 80)
         or not _text(private_content.get("body"), 240)

@@ -23,8 +23,10 @@ without query or fragment. The sender must validate the single database slug
 and percent-encode it as one path segment. A room still requires normal
 authorization. Generic content is `ListR` and `You have reminders. Open ListR.`
 It contains no event list, lease, installation ID or names. Counts or names
-require explicit content opt-in and current server authorization at send; then
-`privacy` is `private` and title/body are nonempty plain text, at most 80/240
+require content opt-in as the boolean `true` and current server authorization at
+send. Absent or null private content gives generic content; malformed content or
+a non-boolean opt-in is rejected. With private content, `privacy` is `private`
+and title/body are nonempty plain text, at most 80/240
 UTF-16 code units, matching JavaScript string length. The worker does not fetch
 private content before showing a push.
 

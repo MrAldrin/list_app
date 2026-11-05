@@ -429,5 +429,428 @@
       "id": "abcdefghijklmnopqrstuvwx\u2029"
     },
     "expected": null
+  },
+  {
+    "name": "private opt-in string false",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": "false"
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in string false",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": "false"
+    },
+    "expected": null
+  },
+  {
+    "name": "private opt-in string true",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": "true"
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in string true",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": "true"
+    },
+    "expected": null
+  },
+  {
+    "name": "private opt-in number zero",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": 0
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in number zero",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": 0
+    },
+    "expected": null
+  },
+  {
+    "name": "private opt-in number one",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": 1
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in number one",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": 1
+    },
+    "expected": null
+  },
+  {
+    "name": "private opt-in array",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": []
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in array",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": []
+    },
+    "expected": null
+  },
+  {
+    "name": "private opt-in object",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": {}
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in object",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": {}
+    },
+    "expected": null
+  },
+  {
+    "name": "private opt-in null",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": null
+    },
+    "expected": null
+  },
+  {
+    "name": "generic opt-in null",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": null
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content false",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": false,
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content true",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": true,
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content zero",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": 0,
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content one",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": 1,
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content empty array",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": [],
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content array with content",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": [
+        {
+          "title": "Title",
+          "body": "Body"
+        }
+      ],
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content empty object",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {},
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content empty string",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": "",
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content string",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": "private",
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content missing title",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "body": "Body"
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content missing body",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title"
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content numeric title",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": 1,
+        "body": "Body"
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "malformed private content array body",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": []
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "private content null generic",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": null
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "private content null with opt in",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": null,
+      "allowPrivate": true
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "generic explicit false",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "allowPrivate": false
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "private explicit false",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      },
+      "allowPrivate": false
+    },
+    "expected": null
+  },
+  {
+    "name": "private missing opt in",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "Title",
+        "body": "Body"
+      }
+    },
+    "expected": null
   }
 ]

@@ -5,9 +5,11 @@ import { buildReminderEnvelope, parseReminderEnvelope } from './reminder-push';
 describe('shared Python and TypeScript push payload fixtures', () => {
 	for (const fixture of fixtures) {
 		it(fixture.name, () => {
-			if (fixture.expected === null) expect(() => buildReminderEnvelope(fixture.input)).toThrow();
+			// Fixtures intentionally include invalid runtime types; pass them through unchanged.
+			const input = fixture.input as unknown as Parameters<typeof buildReminderEnvelope>[0];
+			if (fixture.expected === null) expect(() => buildReminderEnvelope(input)).toThrow();
 			else {
-				const built = buildReminderEnvelope(fixture.input);
+				const built = buildReminderEnvelope(input);
 				expect(built).toEqual(fixture.expected);
 				expect(parseReminderEnvelope(built, fixture.input.origin)).toEqual(built);
 			}

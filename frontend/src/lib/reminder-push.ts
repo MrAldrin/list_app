@@ -83,7 +83,7 @@ export function buildReminderEnvelope(input: {
 	origin: string;
 	target: string;
 	id: string;
-	privateContent?: { title: string; body: string };
+	privateContent?: { title: string; body: string } | null;
 	allowPrivate?: boolean;
 }): ReminderEnvelope {
 	if (!canonicalConfiguredOrigin(input.origin)) throw new Error('Invalid canonical origin');
@@ -103,9 +103,12 @@ export function buildReminderEnvelope(input: {
 	const target = safeReminderTarget(input.target, input.origin);
 	if (!target || typeof input.id !== 'string' || input.id.length !== 24 || !GROUP_ID.test(input.id))
 		throw new Error('Invalid reminder target or group');
+	if (input.allowPrivate !== undefined && typeof input.allowPrivate !== 'boolean')
+		throw new Error('Invalid private reminder opt-in');
 	if (
-		input.privateContent &&
-		(!input.allowPrivate ||
+		input.privateContent != null &&
+		(input.allowPrivate !== true ||
+			!record(input.privateContent) ||
 			!text(input.privateContent.title, 80) ||
 			!text(input.privateContent.body, 240))
 	)
@@ -117,7 +120,11 @@ export function buildReminderEnvelope(input: {
 			body: input.privateContent?.body ?? GENERIC_BODY,
 			navigate: target,
 			tag: input.id,
-			data: { version: 1, id: input.id, privacy: input.privateContent ? 'private' : 'generic' }
+			data: {
+				version: 1,
+				id: input.id,
+				privacy: input.privateContent != null ? 'private' : 'generic'
+			}
 		}
 	};
 }

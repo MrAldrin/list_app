@@ -47,9 +47,11 @@ def test_shared_builder_fixtures() -> None:
             "origin": inp["origin"],
             "target": inp["target"],
             "id": inp["id"],
-            "private_content": inp.get("privateContent"),
-            "allow_private": inp.get("allowPrivate", False),
         }
+        if "privateContent" in inp:
+            kwargs["private_content"] = inp["privateContent"]
+        if "allowPrivate" in inp:
+            kwargs["allow_private"] = inp["allowPrivate"]
         if case["expected"] is None:
             with pytest.raises(ValueError, match="Invalid"):
                 build_reminder_envelope(**kwargs)
