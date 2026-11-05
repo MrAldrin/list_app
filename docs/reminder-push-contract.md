@@ -1,12 +1,18 @@
 # Reminder push payload contract
 
 This contract describes the existing service worker's isolated push handling.
-The current payload builder is TypeScript only; it is not connected to the
-Python sender or phone enrollment. Before every encryption, a future Python
-sender must implement equivalent validation using the configured canonical HTTPS
-origin, never an incoming Host header. Cross-language parity tests must cover
-origin, target, group ID, privacy and field bounds. Never put credentials, share
-tokens, privileged actions or arbitrary URLs in a payload.
+Pure TypeScript and Python builders validate the payload; neither is connected
+to the Python sender or phone enrollment. Before every encryption, a future
+sender must apply this validation using the configured canonical HTTPS origin,
+never an incoming Host header. Shared fixtures check cross-language parity.
+Never put credentials, share tokens, privileged actions or arbitrary URLs in a
+payload.
+
+The configured origin must be lowercase HTTPS with at least two ASCII DNS
+labels, no trailing dot, and an optional canonical decimal non-default port.
+IP addresses, single-label hosts, Unicode and `xn--` labels are unsupported;
+this common subset avoids different URL and IDNA normalization across languages.
+Invalid origins are errors, not automatically corrected.
 
 The JSON envelope is declarative Web Push (`web_push: 8030`). Its notification
 has `title`, `body`, an absolute `navigate` URL, `tag`, and `data`. The data is
@@ -19,7 +25,8 @@ authorization. Generic content is `ListR` and `You have reminders. Open ListR.`
 It contains no event list, lease, installation ID or names. Counts or names
 require explicit content opt-in and current server authorization at send; then
 `privacy` is `private` and title/body are nonempty plain text, at most 80/240
-characters. The worker does not fetch private content before showing a push.
+UTF-16 code units, matching JavaScript string length. The worker does not fetch
+private content before showing a push.
 
 The builder omits `mutable`: a declarative-capable browser displays the payload
 without waking the worker. Older browsers deliver it to the worker, which shows

@@ -58,6 +58,27 @@ function text(value: unknown, max: number): value is string {
 	);
 }
 
+function canonicalConfiguredOrigin(origin: string): boolean {
+	if (!origin.startsWith('https://')) return false;
+	const authority = origin.slice(8);
+	const match = /^([^:]+)(?::([0-9]+))?$/.exec(authority);
+	if (!match) return false;
+	const [, host, port] = match;
+	if (port && (port.startsWith('0') || Number(port) > 65535 || port === '443')) return false;
+	const labels = host.split('.');
+	return (
+		host.length <= 253 &&
+		labels.length >= 2 &&
+		/^[a-z][a-z0-9-]*$/.test(labels[labels.length - 1]) &&
+		labels.every(
+			(label) =>
+				!label.toLowerCase().startsWith('xn--') &&
+				label.length <= 63 &&
+				/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
+		)
+	);
+}
+
 export function buildReminderEnvelope(input: {
 	origin: string;
 	target: string;
@@ -65,6 +86,7 @@ export function buildReminderEnvelope(input: {
 	privateContent?: { title: string; body: string };
 	allowPrivate?: boolean;
 }): ReminderEnvelope {
+	if (!canonicalConfiguredOrigin(input.origin)) throw new Error('Invalid canonical origin');
 	let canonicalOrigin: URL;
 	try {
 		canonicalOrigin = new URL(input.origin);
@@ -79,7 +101,8 @@ export function buildReminderEnvelope(input: {
 	)
 		throw new Error('Invalid canonical origin');
 	const target = safeReminderTarget(input.target, input.origin);
-	if (!target || !GROUP_ID.test(input.id)) throw new Error('Invalid reminder target or group');
+	if (!target || typeof input.id !== 'string' || input.id.length !== 24 || !GROUP_ID.test(input.id))
+		throw new Error('Invalid reminder target or group');
 	if (
 		input.privateContent &&
 		(!input.allowPrivate ||

@@ -1,0 +1,159 @@
+[
+  {
+    "name": "valid",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "bad marker",
+    "value": {
+      "web_push": 8031,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "bad version",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 2,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "bad tag",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "x",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "bad privacy",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "public"
+        }
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "generic private content",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "secret",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "unsafe navigate",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://evil.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "bad id",
+    "value": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "x",
+        "data": {
+          "version": 1,
+          "id": "x",
+          "privacy": "generic"
+        }
+      }
+    },
+    "expected": null
+  }
+]

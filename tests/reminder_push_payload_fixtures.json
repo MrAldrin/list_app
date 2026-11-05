@@ -1,0 +1,433 @@
+[
+  {
+    "name": "generic",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "encoded room",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/room/%F0%9F%98%80",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/room/%F0%9F%98%80",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "absolute",
+    "input": {
+      "origin": "https://list.test",
+      "target": "https://list.test/room/a",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test/room/a",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "private",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "allowPrivate": true
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "navigate": "https://list.test/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "private"
+        }
+      }
+    }
+  },
+  {
+    "name": "encoded ascii",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/room/%61",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "lower encoding",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/room/%c3%a5",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "slash",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/room/a%2Fb",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "double",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/room/a%252Fb",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "query",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/?x",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "fragment",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/#x",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "relative",
+    "input": {
+      "origin": "https://list.test",
+      "target": "room/a",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "other host",
+    "input": {
+      "origin": "https://list.test",
+      "target": "https://evil.test/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "invalid utf8",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/room/%FF",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "abbreviated ip",
+    "input": {
+      "origin": "https://127.1",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "hex ip",
+    "input": {
+      "origin": "https://0x7f.1",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "leading zero ip",
+    "input": {
+      "origin": "https://0177.0.0.1",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "ipv6",
+    "input": {
+      "origin": "https://[::1]",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "unicode",
+    "input": {
+      "origin": "https://fa\u00df.de",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "trailing dot",
+    "input": {
+      "origin": "https://list.test.",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "default port",
+    "input": {
+      "origin": "https://list.test:443",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "zero port",
+    "input": {
+      "origin": "https://list.test:0",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "leading zero port",
+    "input": {
+      "origin": "https://list.test:0444",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "upper case",
+    "input": {
+      "origin": "https://List.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "control",
+    "input": {
+      "origin": "https://list.test\n",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "single label",
+    "input": {
+      "origin": "https://localhost",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "trailing slash",
+    "input": {
+      "origin": "https://list.test/",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "custom port",
+    "input": {
+      "origin": "https://list.test:8443",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": {
+      "web_push": 8030,
+      "notification": {
+        "title": "ListR",
+        "body": "You have reminders. Open ListR.",
+        "navigate": "https://list.test:8443/",
+        "tag": "abcdefghijklmnopqrstuvwx",
+        "data": {
+          "version": 1,
+          "id": "abcdefghijklmnopqrstuvwx",
+          "privacy": "generic"
+        }
+      }
+    }
+  },
+  {
+    "name": "bad id",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvw-x"
+    },
+    "expected": null
+  },
+  {
+    "name": "private not opted in",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "x",
+        "body": "x"
+      }
+    },
+    "expected": null
+  },
+  {
+    "name": "utf16 too long",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+        "body": "x"
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "body too long",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "x",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "trim whitespace",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx",
+      "privateContent": {
+        "title": "\ufeffx",
+        "body": "x"
+      },
+      "allowPrivate": true
+    },
+    "expected": null
+  },
+  {
+    "name": "valid punycode unsupported",
+    "input": {
+      "origin": "https://xn--fa-hia.de",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "invalid punycode unsupported",
+    "input": {
+      "origin": "https://xn--abc.de",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx"
+    },
+    "expected": null
+  },
+  {
+    "name": "id terminal U+000A",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "id terminal U+000D",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx\r"
+    },
+    "expected": null
+  },
+  {
+    "name": "id terminal U+2028",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx\u2028"
+    },
+    "expected": null
+  },
+  {
+    "name": "id terminal U+2029",
+    "input": {
+      "origin": "https://list.test",
+      "target": "/",
+      "id": "abcdefghijklmnopqrstuvwx\u2029"
+    },
+    "expected": null
+  }
+]
