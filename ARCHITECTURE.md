@@ -11,11 +11,11 @@ learning, targeting up to four simultaneous users rather than large-scale use.
 - **Frontend:** Svelte 5 with SvelteKit as a single-page app (SPA), built to
   static files in `frontend/build/`. The browser runs the UI. See the
   [frontend guide](frontend/README.md).
-- **Backend:** Python FastAPI with a JSON API under `/api/v1` (contract in
-  [docs/api.md](docs/api.md)). Live updates reach open pages through
+- **Backend:** Bun, strict TypeScript and Effect 3 inside SvelteKit, with a
+  JSON API under `/api/v1` (contract in [docs/api.md](docs/api.md)). Live updates reach open pages through
   Server-Sent Events (a one-way stream from server to browser).
-- **One process, one origin:** uvicorn runs FastAPI, which also serves the
-  built frontend at `/`. There is no second server and no CORS.
+- **One process, one origin:** the Bun server serves the API and the browser
+  app at `/`. There is no second server and no CORS.
 - **Storage:** SQLite, with one application instance using one database.
   Schema changes use a small own migration runner, not Alembic, which would
   add SQLAlchemy.
@@ -28,13 +28,14 @@ learning, targeting up to four simultaneous users rather than large-scale use.
   [conflict rules](docs/background/offline-editing-details.md#conflict-rules).
   Discuss other stack changes before implementation.
 
-## Planned backend rewrite
+## Backend rewrite
 
-The owner approved a rewrite of the backend to TypeScript on 2026-11-23. Until
-the switch, the Python stack above is what runs. The work and its steps are in
-the Beads epic `lr-5g6`.
+The owner approved a rewrite of the backend to TypeScript on 2026-11-23.
+Production switched from Python to Bun on 2026-11-25. Python FastAPI stays in
+the repository as the rollback until it is retired. The work is in the Beads
+epic `lr-5g6`.
 
-- **Target stack:** Bun, strict TypeScript and Effect 3 inside SvelteKit, as one
+- **Stack:** Bun, strict TypeScript and Effect 3 inside SvelteKit, as one
   process. Effect Schema is the API contract that server and browser share. The
   server uses the same SQLite file and schema, so no data moves.
 - **Python is a reference, not an oracle.** The browser must see the same
@@ -96,6 +97,10 @@ An unauthorized room visitor sees a password prompt, including when navigating
 back from a public list.
 
 ## Code boundaries
+
+The Bun server code is in `frontend/src/lib/server/` and
+`frontend/src/hooks.server.ts`. The Python files below serve only the
+rollback image until Python is retired.
 
 - `src/main.py`: Entry point; runs uvicorn.
 - `src/server.py`: `create_app()` builds the FastAPI app (API, old install

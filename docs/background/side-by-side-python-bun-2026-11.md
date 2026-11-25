@@ -1,6 +1,6 @@
 # Side-by-side check: Python and Bun (November 2026)
 
-Evidence for the [switch to Bun](../deployment.md#one-time-switch-between-python-and-bun).
+Evidence for the [switch to Bun](../deployment.md#roll-back-to-python).
 Beads: lr-5g6.6.4 and children .1 to .4. Run on 2026-11-25.
 
 **Verdict: GO WITH NOTES.** Sign-ins carry over in both directions. Both
@@ -151,8 +151,8 @@ streams and HTML, and JSON spacing in live-stream data.
 
 ## Not covered
 
-- Real phones and the installed app. The [switch steps](../deployment.md#one-time-switch-between-python-and-bun)
-  keep the check with one Android friend.
+- Real phones and the installed app. The owner checked a phone after the
+  [switch](../deployment.md#roll-back-to-python).
 - The real Railway proxy. The forwarded headers were simulated.
 - Stored op answers from before the copy. Their request bodies are not stored,
   so a cross-server replay of an old op was tested only with new ops (F2).

@@ -1,8 +1,9 @@
 # Deployment and recovery
 
-Production still runs one Python process on Railway. FastAPI on uvicorn
-serves the Svelte frontend and JSON API. It uses one SQLite database on a
-persistent volume (storage that survives deployments).
+Production runs one Bun process on Railway. The SvelteKit server serves the
+browser app and the JSON API. It uses one SQLite database on a persistent
+volume (storage that survives deployments). The Python server stays in the
+repository as the [rollback](#roll-back-to-python) until it is retired.
 
 Railway deploys automatically when GitHub `main` changes. Moving the local
 `main` bookmark does not deploy until you push it. Treat a push to `main` as a
@@ -101,6 +102,9 @@ Railway must not override the repository. In the service settings:
 
 ### Schema migrations
 
+Bun runs no migrations. Do not ship a schema change until a TypeScript
+migration step exists; it is tracked in Beads.
+
 Python startup applies schema changes as numbered migrations (`src/migrations.py`).
 SQLite's `PRAGMA user_version` stores the last one applied; only newer ones run.
 
@@ -172,28 +176,13 @@ After deploying:
 
 Device checks: see the [risk level](scope.md#risk-level).
 
-### One-time switch between Python and Bun
+### Roll back to Python
 
-The owner runs the switch and any rollback. Both servers use the same volume
-and database schema. Before either change, ask everyone to open the app online
-and confirm that no phone has [waiting changes](offline-viewing.md#waiting-changes).
-See the [cross-version retry rule](#cross-version-retry-rule).
-The [side-by-side check](background/side-by-side-python-bun-2026-11.md) gave GO WITH NOTES.
-
-**Switch to Bun**
-
-1. In Railway's production service, note the active Python deployment and its
-   commit SHA. Confirm that SHA is the current `main`. Keep the same volume
-   and verify the [Railway settings](#railway-settings-to-check).
-2. After the owner accepts the Bun work into `integration`, follow the
-   [deployment checklist](#deployment-checklist). In a workspace that matches
-   `integration` and is linked to Railway production, run
-   `uv run python scripts/deploy_backup.py --rev integration`.
-3. After Railway marks Bun healthy, do the after-deploy checks. Ask one friend
-   on Android to open ListR from its installed icon while online and confirm
-   that their room and an existing list open.
-
-**Roll back to Python**
+Production switched from Python to Bun on 2026-11-25. The last Python
+deployment is `main` at `9bab559e`. Both servers use the same volume and
+database schema. The owner runs any rollback. Deploy at a quiet time; see the
+[cross-version retry rule](#cross-version-retry-rule). The
+[side-by-side check](background/side-by-side-python-bun-2026-11.md) gave GO WITH NOTES.
 
 1. In the production service's **Deployments** tab, open the three-dot menu on
    the previous successful Python deployment and choose
@@ -204,8 +193,8 @@ The [side-by-side check](background/side-by-side-python-bun-2026-11.md) gave GO 
 2. Put the same Python code back on `main` with a new change. In a clean
    workspace linked to production, verify that `main` still points to the Bun
    switch commit. If later changes have shipped, stop and review what to revert
-   instead of restoring the entire tree. Replace `PYTHON_SHA` below with the
-   SHA noted before the switch. The restore replaces tracked files in the new
+   instead of restoring the entire tree. Replace `PYTHON_SHA` below with
+   `9bab559e`. The restore replaces tracked files in the new
    change but does not move `main`.
 
    ```bash

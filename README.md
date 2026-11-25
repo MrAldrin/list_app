@@ -15,7 +15,7 @@ A mobile-first web app for small groups to share shopping and other lists.
 - Share lists in password-protected rooms. Everyone sees changes live.
 - Works offline. Edits wait on the phone and sync when the network is back.
 - Installs on the home screen like an app.
-- Built with Svelte, Python FastAPI and SQLite. Hosted on Railway.
+- Built with Svelte, Bun, TypeScript and SQLite. Hosted on Railway.
 - My first web app, built step by step with AI coding agents.
 
 ## Features
@@ -34,13 +34,14 @@ A mobile-first web app for small groups to share shopping and other lists.
 
 ```mermaid
 flowchart LR
-    Phone[Phone browser<br/>Svelte app] -- JSON API --> Server[FastAPI server]
+    Phone[Phone browser<br/>Svelte app] -- JSON API --> Server[Bun server]
     Server -- live updates --> Phone
     Server --> DB[(SQLite)]
     Phone -.-> Store[On-device store<br/>for offline edits]
 ```
 
-One Python process serves both the API and the built Svelte app. The
+One Bun process serves both the API and the Svelte app. The Python server
+stays as a rollback until it is retired. The
 [architecture](ARCHITECTURE.md) explains the decisions.
 
 ## Run it yourself
@@ -75,8 +76,8 @@ frontend development. To host it, see the [deployment guide](docs/deployment.md)
 
 | Path                               | Purpose                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------- |
-| `src/`                             | Python server. `main.py` is the entry point.                               |
-| `frontend/`                        | Svelte app, built to `frontend/build/`.                                    |
+| `src/`                             | Python server, kept as the rollback. `main.py` is the entry point.         |
+| `frontend/`                        | Svelte app and the Bun server (`src/lib/server/`).                         |
 | `tests/`                           | Pytest suite.                                                              |
 | `browser_tests/`, `android_tests/` | Real-browser and Android emulator suites.                                  |
 | `scripts/`                         | Helpers: deploy with backup, phone serving, test data, icons.              |
