@@ -123,8 +123,10 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
     expect(bar).to_have_css("padding-bottom", "34px")
     assert_clear(page.get_by_role("combobox", name="Add or Search"))
     assert_clear(page.get_by_role("button", name="Add", exact=True))
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    assert page.evaluate("window.scrollY") > 0
+    # The list page scrolls inside the screen box, not the document.
+    screen = page.locator(".screen")
+    screen.evaluate("el => el.scrollTo(0, el.scrollHeight)")
+    assert screen.evaluate("el => el.scrollTop") > 0
     assert_clear(page.locator("header.bar"))
     assert box_of(page.locator(".connection"))["y"] >= top
     list_menu = page.get_by_role("button", name="List menu")
@@ -142,6 +144,9 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
     # Deleting the test room returns to a page without a bar. Its toast
     # clears only the screen inset; it must not keep the old bar height.
     page.get_by_role("link", name="Back to room").click()
+    # The screen box stays between pages; the room page starts at the top.
+    expect(page.get_by_role("button", name="Add New List")).to_be_visible()
+    assert screen.evaluate("el => el.scrollTop") == 0
     page.get_by_role("button", name="Room menu").click()
     page.get_by_role("button", name="Delete Room").click()
     page.get_by_label("Enter Room Password to Confirm").fill(svelte_server.password)
@@ -190,4 +195,65 @@ def test_bottom_bar_ignores_overscroll_but_lifts_for_keyboard(
     expect(bar).to_have_css("padding-bottom", "0px")
     field.blur()
     expect(bar).to_have_css("bottom", "0px")
+    expect(bar).to_have_css("padding-bottom", "12px")
+
+
+def test_screen_follows_the_visible_area_when_ios_moves_it(
+    svelte_server, open_session
+) -> None:
+    """iOS moves the visible area down when the add field gets focus, often by
+    the whole keyboard height. The header and the first rows must stay in view."""
+    page = open_session("phone", **PHONE)
+    page.add_init_script("""(() => {
+        const viewport = Object.assign(new EventTarget(), { offsetTop: 0, covered: 0, scale: 1 });
+        Object.defineProperty(viewport, 'height', { get: () => window.innerHeight - viewport.covered });
+        Object.defineProperty(window, 'visualViewport', { value: viewport });
+    })();""")
+    api_sign_in(page, svelte_server)
+    open_list(
+        page,
+        api_seed(page, svelte_server, {"Groceries": ["milk"]})["Groceries"],
+        "Groceries",
+    )
+    viewport = page.viewport_size
+    assert viewport
+    keyboard = 300
+    screen = page.locator(".screen")
+    expect(screen).to_have_css("top", "0px")
+    expect(screen).to_have_css("bottom", "0px")
+
+    field = page.get_by_role("combobox", name="Add or Search")
+    field.focus()
+    # The whole visible area moved down by the keyboard height.
+    page.evaluate(
+        """(keyboard) => {
+        visualViewport.covered = keyboard;
+        visualViewport.offsetTop = keyboard;
+        visualViewport.dispatchEvent(new Event('resize'));
+    }""",
+        keyboard,
+    )
+    expect(screen).to_have_css("top", f"{keyboard}px")
+    bar = page.locator(".bottom-bar")
+    expect(bar).to_have_css("padding-bottom", "0px")
+    visible_top = keyboard
+    visible_bottom = viewport["height"]
+    header = box_of(page.locator("header.bar"))
+    row = box_of(page.get_by_role("button", name="milk", exact=True))
+    bar_box = box_of(bar)
+    assert visible_top <= header["y"] < visible_top + 60, header
+    assert header["y"] + header["height"] <= row["y"], (header, row)
+    assert row["y"] + row["height"] <= bar_box["y"], (row, bar_box)
+    assert bar_box["y"] + bar_box["height"] <= visible_bottom + 1, bar_box
+
+    # An item added now shows between the header and the bar.
+    field.fill("eggs")
+    page.get_by_role("button", name="Add", exact=True).click()
+    eggs = page.get_by_role("button", name="eggs", exact=True)
+    expect(eggs).to_be_visible()
+    assert visible_top <= box_of(eggs)["y"], box_of(eggs)
+    assert box_of(eggs)["y"] + box_of(eggs)["height"] <= box_of(bar)["y"]
+
+    field.blur()
+    expect(screen).to_have_css("top", "0px")
     expect(bar).to_have_css("padding-bottom", "12px")

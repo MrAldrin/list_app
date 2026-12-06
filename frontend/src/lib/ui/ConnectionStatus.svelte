@@ -43,7 +43,8 @@
 		position: fixed;
 		/* In the gap above the top bar (the page's 1rem padding), so the pill
 		   stays off the bar's buttons and title text. */
-		top: calc(0.1rem + env(safe-area-inset-top));
+		/* iOS can move the visible area down while the keyboard is open. */
+		top: calc(var(--keyboard-top, 0px) + 0.1rem + env(safe-area-inset-top));
 		left: 50%;
 		transform: translateX(-50%);
 		/* Above the sticky top bar and the bottom bar (z-index 10). */

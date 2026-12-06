@@ -12,19 +12,45 @@ function isEditable(element: Element | null): boolean {
 	return element instanceof HTMLElement && element.isContentEditable;
 }
 
-/** Report the bottom inset in CSS pixels while an on-screen keyboard covers the page. */
-export function watchKeyboardInset(onChange: (inset: number) => void): (() => void) | undefined {
+/**
+ * The part of the layout viewport that an open on-screen keyboard leaves
+ * visible, in CSS pixels. `inset` is the covered height at the bottom. `top` is
+ * how far the browser has moved the visible area down: iOS does this when a
+ * field gets focus, so the top of a fixed layout would go off the screen. iOS
+ * can move it by the whole keyboard height; `inset` is then 0 while the
+ * keyboard is still open. Both are 0 while no keyboard is open.
+ */
+export interface KeyboardArea {
+	open: boolean;
+	inset: number;
+	top: number;
+}
+
+const CLOSED: KeyboardArea = { open: false, inset: 0, top: 0 };
+
+/** Report the keyboard area while an on-screen keyboard covers the page. */
+export function watchKeyboard(onChange: (area: KeyboardArea) => void): (() => void) | undefined {
 	const viewport = window.visualViewport;
 	if (!viewport) {
-		onChange(0);
+		onChange(CLOSED);
 		return;
 	}
 
 	const update = () => {
 		// iOS can report a negative offsetTop during rubber-band scrolling.
 		// Do not count that movement as part of the covered height.
-		const covered = window.innerHeight - viewport.height - Math.max(0, viewport.offsetTop);
-		onChange(covered > KEYBOARD_MIN_HEIGHT && isEditable(document.activeElement) ? covered : 0);
+		// The visible height shrinks by the keyboard, wherever iOS has moved it.
+		// Pinch zoom also shrinks it; the page then keeps its normal layout.
+		const open =
+			window.innerHeight - viewport.height > KEYBOARD_MIN_HEIGHT &&
+			!(viewport.scale > 1.01) &&
+			isEditable(document.activeElement);
+		if (!open) {
+			onChange(CLOSED);
+			return;
+		}
+		const top = Math.max(0, viewport.offsetTop);
+		onChange({ open, inset: Math.max(0, window.innerHeight - viewport.height - top), top });
 	};
 	let frame = 0;
 	const updateAfterFocus = () => {

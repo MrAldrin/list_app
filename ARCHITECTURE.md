@@ -133,6 +133,13 @@ checked items, run in the browser so they work offline.
   the screen: **Add or Search** on a list and **Add New List** in a room. Up to two
   toasts show above the bottom bar, clear of suggestions and the phone keyboard.
   When space is short, only the newest toasts that fit show.
+- Pages with a bottom bar scroll inside a screen box, not the whole document.
+  While the phone keyboard is open, the box covers only the part of the screen
+  that stays visible. iOS moves that part down when a field gets focus; the box
+  follows, so the top bar and the top of the list stay in view while adding.
+  The bar drops its home-bar gap while the keyboard is open. Trade-off: the
+  document does not scroll there, so browser pull-to-refresh and Safari's
+  toolbar collapse do not happen on these pages.
   Back, Options, the title, and the ⋮ menus stay in the top bar. These controls
   are used less often, and Options opens its panel at the top.
 - The add field creates a new item, leaves an existing active item unchanged,

@@ -1,16 +1,19 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { watchKeyboardInset } from './keyboard';
+import { watchKeyboard, type KeyboardArea } from './keyboard';
 
 class TestViewport extends EventTarget {
 	height = 800;
 	offsetTop = 0;
+	scale = 1;
 }
 
-describe('watchKeyboardInset', () => {
+const CLOSED = { open: false, inset: 0, top: 0 };
+
+describe('watchKeyboard', () => {
 	let viewport: TestViewport;
 	let stop: (() => void) | undefined;
-	const report = vi.fn<(inset: number) => void>();
+	const report = vi.fn<(area: KeyboardArea) => void>();
 
 	beforeEach(() => {
 		viewport = new TestViewport();
@@ -38,22 +41,22 @@ describe('watchKeyboardInset', () => {
 	}
 
 	it('ignores overscroll, including while the add field stays focused', () => {
-		stop = watchKeyboardInset(report);
+		stop = watchKeyboard(report);
 		viewport.offsetTop = -357;
 		viewport.dispatchEvent(new Event('scroll'));
-		expect(report).toHaveBeenLastCalledWith(0);
+		expect(report).toHaveBeenLastCalledWith(CLOSED);
 
 		focus('<input type="search">');
 		vi.advanceTimersToNextFrame();
-		expect(report).toHaveBeenLastCalledWith(0);
+		expect(report).toHaveBeenLastCalledWith(CLOSED);
 	});
 
 	it('ignores small browser-bar shifts while an editable element has focus', () => {
 		focus('<input>');
-		stop = watchKeyboardInset(report);
+		stop = watchKeyboard(report);
 		viewport.height = 700;
 		viewport.dispatchEvent(new Event('resize'));
-		expect(report).toHaveBeenLastCalledWith(0);
+		expect(report).toHaveBeenLastCalledWith(CLOSED);
 	});
 
 	it.each(['<button></button>', '<input type="checkbox">', '<input readonly>'])(
@@ -61,50 +64,69 @@ describe('watchKeyboardInset', () => {
 		(markup) => {
 			focus(markup);
 			viewport.height = 500;
-			stop = watchKeyboardInset(report);
-			expect(report).toHaveBeenLastCalledWith(0);
+			stop = watchKeyboard(report);
+			expect(report).toHaveBeenLastCalledWith(CLOSED);
 		}
 	);
 
 	it.each(['<input type="search">', '<textarea></textarea>', '<div contenteditable="true"></div>'])(
-		'updates the inset on focus, viewport moves and blur for %s',
+		'updates the area on focus, viewport moves and blur for %s',
 		(markup) => {
 			viewport.height = 500;
-			stop = watchKeyboardInset(report);
-			expect(report).toHaveBeenLastCalledWith(0);
+			stop = watchKeyboard(report);
+			expect(report).toHaveBeenLastCalledWith(CLOSED);
 
 			const field = focus(markup);
 			vi.advanceTimersToNextFrame();
-			expect(report).toHaveBeenLastCalledWith(300);
+			expect(report).toHaveBeenLastCalledWith({ open: true, inset: 300, top: 0 });
 
 			viewport.offsetTop = 40;
 			viewport.dispatchEvent(new Event('scroll'));
-			expect(report).toHaveBeenLastCalledWith(260);
+			expect(report).toHaveBeenLastCalledWith({ open: true, inset: 260, top: 40 });
 
 			viewport.height = 550;
 			viewport.dispatchEvent(new Event('resize'));
-			expect(report).toHaveBeenLastCalledWith(210);
+			expect(report).toHaveBeenLastCalledWith({ open: true, inset: 210, top: 40 });
 
 			field.blur();
 			vi.advanceTimersToNextFrame();
-			expect(report).toHaveBeenLastCalledWith(0);
+			expect(report).toHaveBeenLastCalledWith(CLOSED);
 		}
 	);
 
-	it('reports zero if the browser has no visual viewport API', () => {
+	it('stays open when iOS moves the visible area by the whole keyboard height', () => {
+		focus('<input type="search">');
+		stop = watchKeyboard(report);
+		viewport.height = 500;
+		viewport.offsetTop = 300;
+		viewport.dispatchEvent(new Event('scroll'));
+		expect(report).toHaveBeenLastCalledWith({ open: true, inset: 0, top: 300 });
+	});
+
+	it('ignores pinch zoom while a field has focus', () => {
+		focus('<input>');
+		stop = watchKeyboard(report);
+		viewport.scale = 2;
+		viewport.height = 400;
+		viewport.offsetTop = 200;
+		viewport.dispatchEvent(new Event('resize'));
+		expect(report).toHaveBeenLastCalledWith(CLOSED);
+	});
+
+	it('reports a closed keyboard if the browser has no visual viewport API', () => {
 		vi.stubGlobal('visualViewport', null);
-		stop = watchKeyboardInset(report);
-		expect(report).toHaveBeenCalledExactlyOnceWith(0);
+		stop = watchKeyboard(report);
+		expect(report).toHaveBeenCalledExactlyOnceWith(CLOSED);
 	});
 
 	it('removes listeners and cancels a pending focus update on cleanup', () => {
-		const cleanup = watchKeyboardInset(report);
+		const cleanup = watchKeyboard(report);
 		const field = focus('<input>');
 		cleanup?.();
 		field.blur();
 		viewport.dispatchEvent(new Event('resize'));
 		viewport.dispatchEvent(new Event('scroll'));
 		vi.advanceTimersToNextFrame();
-		expect(report).toHaveBeenCalledExactlyOnceWith(0);
+		expect(report).toHaveBeenCalledExactlyOnceWith(CLOSED);
 	});
 });

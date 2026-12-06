@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { manifestHref } from '#lib/install/manifest.ts';
 	import { registerServiceWorker } from '#lib/service-worker.ts';
@@ -8,13 +9,21 @@
 	import AppearanceDialog from '#lib/ui/AppearanceDialog.svelte';
 	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
 	import { startTheme, theme } from '#lib/ui/theme.svelte.ts';
-	import { watchKeyboardInset } from '#lib/ui/keyboard.ts';
+	import { watchKeyboard } from '#lib/ui/keyboard.ts';
 	import Toast from '#lib/ui/Toast.svelte';
 	import UpdateNotice from '#lib/ui/UpdateNotice.svelte';
 	// Importing a CSS file here adds it to every page.
 	import '../app.css';
 
 	let { children } = $props();
+	let screen = $state<HTMLDivElement>();
+
+	// The screen box stays between pages, so its scroll position would carry
+	// over to the next page. Start a new page at the top, as the browser does
+	// for the document. A reveal link to the same page keeps its own scroll.
+	onNavigate(({ from, to }) => {
+		if (screen && from?.url.pathname !== to?.url.pathname) screen.scrollTop = 0;
+	});
 
 	// One manifest link for the whole app, changed when the page changes: the
 	// room page's icon opens that room, any other page's the start page.
@@ -26,16 +35,18 @@
 	// choice is saved. The returned function stops that when the app closes.
 	$effect(() => startTheme());
 
-	// The bottom bar and toasts move together when the phone keyboard opens.
+	// The bottom bar, the screen of bar pages and toasts move together when the
+	// phone keyboard opens.
 	$effect(() => {
 		const root = document.documentElement;
 		const { style } = root;
-		const stop = watchKeyboardInset((inset) => {
+		const stop = watchKeyboard(({ open, inset, top }) => {
 			style.setProperty('--keyboard', `${inset}px`);
+			style.setProperty('--keyboard-top', `${top}px`);
 			// The keyboard covers the home bar, so the bottom bar drops its safe-area gap.
-			root.toggleAttribute('data-keyboard', inset > 0);
+			root.toggleAttribute('data-keyboard', open);
 			const viewport = window.visualViewport;
-			if (inset > 0 && viewport) {
+			if (open && viewport) {
 				style.setProperty('--keyboard-view-height', `${viewport.height}px`);
 			} else {
 				style.removeProperty('--keyboard-view-height');
@@ -45,6 +56,7 @@
 			stop?.();
 			root.removeAttribute('data-keyboard');
 			style.removeProperty('--keyboard');
+			style.removeProperty('--keyboard-top');
 			style.removeProperty('--keyboard-view-height');
 		};
 	});
@@ -60,20 +72,41 @@
 	<link rel="manifest" href={manifest} />
 </svelte:head>
 
-<!-- NiceGUI has its dark mode button on every page. Pages with a top bar
-     show it there; the others get it here, above the page. -->
-{#if theme.headerToggles === 0}
-	<div class="theme-corner"><ThemeToggle corner /></div>
-{/if}
 {#if theme.appearanceOpen}
 	<AppearanceDialog onClose={() => (theme.appearanceOpen = false)} />
 {/if}
-<UpdateNotice />
-{@render children()}
+<!-- On pages with a bottom bar, this is the screen that scrolls (see below). -->
+<div class="screen" bind:this={screen}>
+	<!-- NiceGUI has its dark mode button on every page. Pages with a top bar
+	     show it there; the others get it here, above the page. -->
+	{#if theme.headerToggles === 0}
+		<div class="theme-corner"><ThemeToggle corner /></div>
+	{/if}
+	<UpdateNotice />
+	{@render children()}
+</div>
 <!-- In the layout, so toasts stay visible while moving between pages. -->
 <Toast />
 
 <style>
+	/* Pages with a bottom bar scroll inside this box, not the whole document.
+	   The box always covers the part of the screen that the phone keyboard
+	   leaves visible. iOS moves the visible area down when a field gets focus;
+	   the box moves with it, so the page header and the top of the list stay
+	   in view above the keyboard. Other pages scroll the document as usual. */
+	:global(:root[data-bottom-bar]) .screen {
+		position: fixed;
+		top: var(--keyboard-top, 0px);
+		right: 0;
+		bottom: var(--keyboard, 0px);
+		left: 0;
+		overflow-y: auto;
+		/* Overscroll bounces inside the box and does not move the document. */
+		overscroll-behavior-y: contain;
+		/* The body's cutout padding does not apply to a fixed box. */
+		padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+	}
+
 	/* Lined up with the right edge of the page column (`.page` in app.css). */
 	.theme-corner {
 		display: flex;

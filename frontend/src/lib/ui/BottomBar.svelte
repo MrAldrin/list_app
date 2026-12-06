@@ -4,7 +4,9 @@
 	An empty spacer of the same height stays in the page, so the last rows can
 	scroll out from under the bar. The bar rises above the phone keyboard, but
 	stays in place during overscroll. While the keyboard is open, the bar drops
-	its bottom gap: the keyboard already covers the home bar. Toasts use the bar's measured height to
+	its bottom gap: the keyboard already covers the home bar. While a bar is
+	shown, the page scrolls inside the layout's screen box, which follows the
+	part of the screen the keyboard leaves visible (see +layout.svelte). Toasts use the bar's measured height to
 	stay above it.
 -->
 <script lang="ts">
@@ -39,6 +41,13 @@
 		const { style } = document.documentElement;
 		style.setProperty('--bottom-bar', `${height}px`);
 		return () => style.removeProperty('--bottom-bar');
+	});
+
+	// The page scrolls in the layout's screen box while a bar is shown.
+	$effect(() => {
+		const root = document.documentElement;
+		root.toggleAttribute('data-bottom-bar', true);
+		return () => root.removeAttribute('data-bottom-bar');
 	});
 </script>
 
