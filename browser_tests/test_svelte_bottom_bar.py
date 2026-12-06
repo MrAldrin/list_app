@@ -186,5 +186,8 @@ def test_bottom_bar_ignores_overscroll_but_lifts_for_keyboard(
         visualViewport.dispatchEvent(new Event('resize'));
     }""")
     expect(bar).to_have_css("bottom", "300px")
+    # The keyboard covers the home bar: no gap below the field.
+    expect(bar).to_have_css("padding-bottom", "0px")
     field.blur()
     expect(bar).to_have_css("bottom", "0px")
+    expect(bar).to_have_css("padding-bottom", "12px")

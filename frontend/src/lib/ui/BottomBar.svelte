@@ -3,7 +3,8 @@
 	list page puts "Add or Search" here; the room page puts "Add New List" here.
 	An empty spacer of the same height stays in the page, so the last rows can
 	scroll out from under the bar. The bar rises above the phone keyboard, but
-	stays in place during overscroll. Toasts use the bar's measured height to
+	stays in place during overscroll. While the keyboard is open, the bar drops
+	its bottom gap: the keyboard already covers the home bar. Toasts use the bar's measured height to
 	stay above it.
 -->
 <script lang="ts">
@@ -61,6 +62,11 @@
 		/* Keep the controls clear of the home bar and rounded corners. */
 		padding: 0 calc(1rem + env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
 			calc(1rem + env(safe-area-inset-left));
+	}
+
+	/* The open keyboard covers the home bar: no gap below the field then. */
+	:global(:root[data-keyboard]) .bottom-bar {
+		padding-bottom: 0;
 	}
 
 	/* The same width as the page column (`.page` in app.css). */

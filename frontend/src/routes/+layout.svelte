@@ -28,9 +28,12 @@
 
 	// The bottom bar and toasts move together when the phone keyboard opens.
 	$effect(() => {
-		const { style } = document.documentElement;
+		const root = document.documentElement;
+		const { style } = root;
 		const stop = watchKeyboardInset((inset) => {
 			style.setProperty('--keyboard', `${inset}px`);
+			// The keyboard covers the home bar, so the bottom bar drops its safe-area gap.
+			root.toggleAttribute('data-keyboard', inset > 0);
 			const viewport = window.visualViewport;
 			if (inset > 0 && viewport) {
 				style.setProperty('--keyboard-view-height', `${viewport.height}px`);
@@ -40,6 +43,7 @@
 		});
 		return () => {
 			stop?.();
+			root.removeAttribute('data-keyboard');
 			style.removeProperty('--keyboard');
 			style.removeProperty('--keyboard-view-height');
 		};
