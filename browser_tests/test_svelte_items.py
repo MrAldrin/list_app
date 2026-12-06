@@ -100,7 +100,10 @@ def test_usual_items_open_on_blank_focus_with_keyboard_and_touch(
     field.focus()
     shortcut = usual.get_by_role("option", name=re.compile(r"^milk Added \d+ times$"))
     expect(shortcut).to_be_visible()
-    assert shortcut.evaluate("element => element.getBoundingClientRect().height") >= 44
+    # Options are as tall as their text: a one-line option is shorter than a
+    # 44 px control, so the popup stays short above the keyboard.
+    height = shortcut.evaluate("element => element.getBoundingClientRect().height")
+    assert 30 <= height < 44, height
 
     # The keyboard uses the normal combobox rules: arrow down, then Enter.
     field.press("ArrowDown")

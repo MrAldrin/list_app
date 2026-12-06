@@ -210,6 +210,10 @@
 
 	ul {
 		--popup-gap: 0.25rem;
+		/* A one-line option. Options as tall as their text keep the popup
+		   short; a long name that wraps makes only its own row taller. */
+		--option-pad: 0.375rem;
+		--option-height: calc(1lh + 2 * var(--option-pad));
 		position: absolute;
 		bottom: 100%;
 		left: 0;
@@ -228,13 +232,13 @@
 	ul::after {
 		content: '';
 		display: block;
-		height: 0.25rem;
+		height: 0.125rem;
 	}
 
 	ul.suggestions {
 		/* Scroll instead of pushing toasts out of the visible screen. */
 		max-height: min(
-			calc(3.5 * var(--touch) + 0.5rem),
+			calc(3.5 * var(--option-height) + 0.25rem),
 			calc(
 				var(--keyboard-view-height, 100dvh) - var(--bottom-bar, 0px) - var(--toast-stack, 0px) -
 					var(--toast-gap) - var(--popup-gap) - env(safe-area-inset-top)
@@ -248,8 +252,7 @@
 		display: flex;
 		align-items: center;
 		width: 100%;
-		min-height: var(--touch);
-		padding: 0 1rem;
+		padding: var(--option-pad) 1rem;
 		text-align: left;
 		overflow-wrap: anywhere;
 		cursor: pointer;
@@ -266,10 +269,11 @@
 		background: var(--border);
 	}
 
+	/* A short label row above the options. */
 	li.heading {
-		min-height: 2rem;
+		padding-block: 0.25rem;
 		color: var(--text-muted);
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
 		cursor: default;
 	}
 </style>

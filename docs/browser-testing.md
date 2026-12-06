@@ -223,6 +223,7 @@ Traces hold test data only. Never point this harness at production.
   revokes open pages; light and dark mode; names for
   every control and keyboard focus. Toasts stay small and inside the screen,
   and list controls have 44 px tap areas (`test_svelte_tap_targets.py`).
+  Suggestion rows are the exception: they are as tall as their text.
   The mapping is in the
   [port map](background/browser-test-port-map.md).
 
