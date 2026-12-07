@@ -133,6 +133,11 @@ checked items, run in the browser so they work offline.
   the screen: **Add or Search** on a list and **Add New List** in a room. Up to two
   toasts show above the bottom bar, clear of suggestions and the phone keyboard.
   When space is short, only the newest toasts that fit show.
+- The bottom bar has two looks. While no field in it has focus, its control is
+  a pill that floats over the list just above the home bar; its round ends
+  clear the rounded screen corners. While typing, it is a full-width strip on
+  the keyboard. A touch outside the bar while typing only closes the keyboard;
+  it does not act on what was tapped. Toasts still take taps.
 - Pages with a bottom bar scroll inside a screen box, not the whole document.
   While the phone keyboard is open, the box covers only the part of the screen
   that stays visible. iOS moves that part down when a field gets focus; the box

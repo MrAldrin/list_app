@@ -1,8 +1,11 @@
 # Adding items
 
-Use **Add or Search** in the bottom bar to type an item or find a name already
-in the list. The bar keeps the controls clear of the screen corners and the
-phone's home indicator. The field shows up to ten matches above it, with the
+Use **Add or Search** at the bottom of the screen to type an item or find a
+name already in the list. Until you tap it, it is a small pill with a **+**
+button, just above the phone's home indicator. Tap the field, or **+** while
+the field is blank, to start typing; the field then becomes a full-width bar on
+top of the keyboard. To close the keyboard, tap anywhere outside the bar. That
+tap does nothing else: it does not open or tick an item. The field shows up to ten matches above it, with the
 most-added match first. Scroll to see more. Each match shows its add count.
 Each row is as tall as its text, so a long name that wraps takes two lines.
 Arrow keys highlight a match without moving focus from the field.

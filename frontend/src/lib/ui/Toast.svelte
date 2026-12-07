@@ -6,6 +6,8 @@
 	this is; only the one that `toasts.showsToasts()` names draws anything.
 	Toasts rise above the bottom bar, suggestions and phone keyboard. When space
 	is short, only the newest toasts that fit are shown.
+	A tap on a toast works while the keyboard is open (`data-tap-through`, see
+	tap-away.ts).
 	`aria-live` makes screen readers read new messages out loud.
 -->
 <script lang="ts">
@@ -78,6 +80,7 @@
 {#if active}
 	<div
 		class="toasts"
+		data-tap-through
 		bind:this={area}
 		bind:offsetHeight={height}
 		popover="manual"

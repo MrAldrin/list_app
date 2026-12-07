@@ -83,13 +83,17 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
         {"insets": {"top": top, "right": right, "bottom": bottom, "left": left}},
     )
 
-    def assert_clear(locator: Locator) -> None:
+    def assert_clear(locator: Locator, bottom_gap: int = bottom) -> None:
         expect(locator).to_be_visible()
         box = box_of(locator)
         assert box["x"] >= left, box
         assert box["x"] + box["width"] <= width - right, box
         assert box["y"] >= top, box
-        assert box["y"] + box["height"] <= height - bottom, box
+        assert box["y"] + box["height"] <= height - bottom_gap, box
+
+    # The compact bar floats its controls 16px into the home-bar inset: just
+    # above the home bar itself, still clear of the side insets.
+    compact_gap = bottom - 16
 
     sign_in(page, svelte_server)
     switcher = page.get_by_role("button", name=re.compile(r"^Switch room"))
@@ -110,7 +114,7 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
     page.keyboard.press("Escape")
 
     add_list = page.get_by_role("button", name="Add New List")
-    assert_clear(add_list)
+    assert_clear(add_list, compact_gap)
     add_list.click()
     assert_clear(page.get_by_role("dialog", name="New List"))
     page.keyboard.press("Escape")
@@ -120,9 +124,16 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
     )["Groceries"]
     open_list(page, url, "Groceries")
     bar = page.locator(".bottom-bar")
+    field = page.get_by_role("combobox", name="Add or Search")
+    expect(bar).to_have_css("padding-bottom", f"{compact_gap}px")
+    assert_clear(field, compact_gap)
+    assert_clear(page.get_by_role("button", name="Add", exact=True), compact_gap)
+    # While typing, the full bar keeps the whole inset below its controls.
+    field.focus()
     expect(bar).to_have_css("padding-bottom", "34px")
-    assert_clear(page.get_by_role("combobox", name="Add or Search"))
+    assert_clear(field)
     assert_clear(page.get_by_role("button", name="Add", exact=True))
+    field.blur()
     # The list page scrolls inside the screen box, not the document.
     screen = page.locator(".screen")
     screen.evaluate("el => el.scrollTo(0, el.scrollHeight)")
@@ -262,3 +273,105 @@ def test_screen_follows_the_visible_area_when_ios_moves_it(
     field.blur()
     expect(screen).to_have_css("top", "0px")
     expect(bar).to_have_css("padding-bottom", "12px")
+
+
+@pytest.mark.all_engines
+def test_bar_is_a_compact_pill_until_the_field_has_focus(
+    svelte_server, open_session
+) -> None:
+    page = open_session("phone", **PHONE)
+    api_sign_in(page, svelte_server)
+    open_list(
+        page,
+        api_seed(page, svelte_server, {"Groceries": ["milk"]})["Groceries"],
+        "Groceries",
+    )
+    bar = page.locator(".bottom-bar")
+    field = page.get_by_role("combobox", name="Add or Search")
+    add = page.get_by_role("button", name="Add", exact=True)
+    expect(bar).to_have_class(re.compile(r"\bcompact\b"))
+    # The + keeps the full touch size inside the pill.
+    assert box_of(add)["width"] >= 44 and box_of(add)["height"] >= 44
+
+    # + with a blank field opens the field instead of adding nothing.
+    # (Playwright's WebKit sends no click for a tap on a button that keeps
+    # the focus, the old Add button included; a mouse click checks the logic.)
+    add.click()
+    expect(field).to_be_focused()
+    expect(bar).not_to_have_class(re.compile(r"\bcompact\b"))
+    page.keyboard.type("eggs")
+    add.click()
+    expect(page.get_by_role("button", name="eggs", exact=True)).to_be_visible()
+    expect(field).to_be_focused()
+
+    field.blur()
+    expect(bar).to_have_class(re.compile(r"\bcompact\b"))
+
+
+@pytest.mark.all_engines
+def test_a_tap_outside_only_closes_the_keyboard(svelte_server, open_session) -> None:
+    page = open_session("phone", **PHONE)
+    # Simulate the phone keyboard: it opens with the field's focus and closes
+    # with its blur, as on iOS.
+    page.add_init_script("""(() => {
+        const viewport = Object.assign(new EventTarget(), { offsetTop: 0, covered: 0 });
+        Object.defineProperty(viewport, 'height', { get: () => window.innerHeight - viewport.covered });
+        Object.defineProperty(window, 'visualViewport', { value: viewport });
+        const keyboard = (covered) => () => {
+            viewport.covered = covered;
+            viewport.dispatchEvent(new Event('resize'));
+        };
+        addEventListener('focusin', keyboard(300));
+        addEventListener('focusout', keyboard(0));
+    })();""")
+    api_sign_in(page, svelte_server)
+    open_list(
+        page,
+        api_seed(page, svelte_server, {"Groceries": ["milk"]})["Groceries"],
+        "Groceries",
+    )
+    field = page.get_by_role("combobox", name="Add or Search")
+    milk = page.get_by_role("button", name="milk", exact=True)
+    dialog = page.get_by_role("dialog")
+
+    field.tap()
+    expect(field).to_be_focused()
+    # The tap closes the keyboard; it does not open the item.
+    milk.tap()
+    expect(field).not_to_be_focused()
+    expect(page.locator(".bottom-bar")).to_have_class(re.compile(r"\bcompact\b"))
+    page.wait_for_timeout(300)
+    expect(dialog).to_have_count(0)
+    # With the keyboard closed, the next tap opens the item as usual.
+    milk.tap()
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+
+    # A toast's button works while the keyboard is open.
+    field.tap()
+    page.keyboard.type("eggs")
+    page.keyboard.press("Enter")
+    toast = page.locator(".toast").filter(has_text="Added eggs")
+    expect(field).to_be_focused()
+    toast.get_by_role("button", name="Dismiss").tap()
+    expect(toast).to_have_count(0)
+
+    # A mouse click (no on-screen keyboard) acts at once.
+    field.focus()
+    milk.click()
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+
+    # Android's back button closes the keyboard but keeps the focus: a tap
+    # then acts at once.
+    field.tap()
+    page.evaluate("""() => {
+        visualViewport.covered = 0;
+        visualViewport.dispatchEvent(new Event('resize'));
+    }""")
+    expect(page.locator(":root")).not_to_have_attribute("data-keyboard", "")
+    expect(field).to_be_focused()
+    milk.tap()
+    expect(dialog).to_be_visible()

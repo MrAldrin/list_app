@@ -6,6 +6,10 @@
 	back shows it again. The field keeps focus after selecting a suggestion, so
 	the next item can be typed at once. Suggestions open above the bottom bar.
 	While blank, the same list offers usual items only on focus.
+
+	In the bottom bar's compact look (no field focus), the form is one pill: a
+	search icon, the field and a round + button. A press on + with a blank field
+	opens the field instead.
 -->
 <script lang="ts">
 	import { SvelteMap } from 'svelte/reactivity';
@@ -13,6 +17,7 @@
 	import type { Item } from '#lib/data/index.ts';
 	import { itemSuggestions, normalizeItemName, usualItemSuggestions } from './items';
 	import { keepFocus } from '#lib/ui/focus.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let {
 		items,
@@ -102,7 +107,10 @@
 
 	async function add(raw: string) {
 		const name = normalizeItemName(raw);
-		if (!name) return;
+		if (!name) {
+			input?.focus();
+			return;
+		}
 		if (!canEdit) {
 			text = name;
 			return;
@@ -123,6 +131,7 @@
 
 <div class="add">
 	<form onsubmit={submit} novalidate>
+		<span class="search-icon"><Icon name="search" /></span>
 		<input
 			bind:this={input}
 			bind:value={text}
@@ -149,7 +158,8 @@
 			onpointerdown={keepFocus}
 			onmousedown={keepFocus}
 		>
-			Add
+			<span class="plus"><Icon name="add" /></span>
+			<span class="label">Add</span>
 		</button>
 	</form>
 
@@ -206,6 +216,62 @@
 	input {
 		flex: 1;
 		min-width: 0;
+	}
+
+	.search-icon,
+	.plus {
+		display: none;
+	}
+
+	/* The compact look: one pill with round ends (see BottomBar.svelte). */
+	:global(.compact) form {
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0 0.25rem 0 0.75rem;
+		border: 1px solid var(--control-border);
+		border-radius: calc(var(--touch) / 2);
+		background: var(--surface);
+		box-shadow: var(--shadow);
+	}
+
+	:global(.compact) .search-icon {
+		display: block;
+		color: var(--text-muted);
+	}
+
+	:global(.compact) input {
+		padding-left: 0.25rem;
+		border: 0;
+		background: transparent;
+	}
+
+	/* A round + inside the pill. The button keeps the full touch size; only
+	   the circle inside it is drawn. */
+	:global(.compact) button {
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border-radius: 50%;
+		background: transparent;
+	}
+
+	:global(.compact) .plus {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: 50%;
+		background: var(--primary);
+		color: var(--primary-text);
+	}
+
+	:global(.compact) .label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	ul {

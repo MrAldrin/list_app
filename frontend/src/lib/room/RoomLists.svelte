@@ -170,6 +170,14 @@
 		font-weight: 600;
 	}
 
+	/* The bottom bar's compact look: a pill floating over the list. */
+	:global(.compact) .add {
+		margin: 0;
+		border-color: var(--control-border);
+		border-radius: calc(var(--touch) / 2);
+		box-shadow: var(--shadow);
+	}
+
 	.empty {
 		font-style: italic;
 		text-align: center;
