@@ -37,20 +37,24 @@ export function watchKeyboard(onChange: (area: KeyboardArea) => void): (() => vo
 	}
 
 	const update = () => {
-		// iOS can report a negative offsetTop during rubber-band scrolling.
-		// Do not count that movement as part of the covered height.
+		// Fixed elements are placed in the layout viewport. Its height is the
+		// root's clientHeight. Do not use innerHeight: iOS 26 Safari shrinks it
+		// together with the visible area when the keyboard opens (measured on
+		// an iPhone: innerHeight and visualViewport.height 365, clientHeight 695).
+		const layoutHeight = document.documentElement.clientHeight;
 		// The visible height shrinks by the keyboard, wherever iOS has moved it.
 		// Pinch zoom also shrinks it; the page then keeps its normal layout.
 		const open =
-			window.innerHeight - viewport.height > KEYBOARD_MIN_HEIGHT &&
+			layoutHeight - viewport.height > KEYBOARD_MIN_HEIGHT &&
 			!(viewport.scale > 1.01) &&
 			isEditable(document.activeElement);
 		if (!open) {
 			onChange(CLOSED);
 			return;
 		}
+		// iOS can report a negative offsetTop during rubber-band scrolling.
 		const top = Math.max(0, viewport.offsetTop);
-		onChange({ open, inset: Math.max(0, window.innerHeight - viewport.height - top), top });
+		onChange({ open, inset: Math.max(0, layoutHeight - viewport.height - top), top });
 	};
 	let frame = 0;
 	const updateAfterFocus = () => {

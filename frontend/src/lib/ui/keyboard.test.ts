@@ -12,12 +12,19 @@ const CLOSED = { open: false, inset: 0, top: 0 };
 
 describe('watchKeyboard', () => {
 	let viewport: TestViewport;
+	let layoutHeight = 800;
 	let stop: (() => void) | undefined;
 	const report = vi.fn<(area: KeyboardArea) => void>();
 
 	beforeEach(() => {
 		viewport = new TestViewport();
 		vi.stubGlobal('visualViewport', viewport);
+		// The layout viewport height (see keyboard.ts).
+		Object.defineProperty(document.documentElement, 'clientHeight', {
+			configurable: true,
+			get: () => layoutHeight
+		});
+		layoutHeight = 800;
 		vi.stubGlobal('innerHeight', 800);
 		vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
 		report.mockClear();
@@ -101,6 +108,18 @@ describe('watchKeyboard', () => {
 		viewport.offsetTop = 300;
 		viewport.dispatchEvent(new Event('scroll'));
 		expect(report).toHaveBeenLastCalledWith({ open: true, inset: 0, top: 300 });
+	});
+
+	it('uses the page height when iOS 26 shrinks innerHeight with the keyboard', () => {
+		// Values measured on an iPhone with the keyboard open.
+		layoutHeight = 695;
+		vi.stubGlobal('innerHeight', 365);
+		focus('<input type="search">');
+		stop = watchKeyboard(report);
+		viewport.height = 365;
+		viewport.offsetTop = 330;
+		viewport.dispatchEvent(new Event('resize'));
+		expect(report).toHaveBeenLastCalledWith({ open: true, inset: 0, top: 330 });
 	});
 
 	it('ignores pinch zoom while a field has focus', () => {

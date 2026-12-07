@@ -202,12 +202,17 @@ def test_screen_follows_the_visible_area_when_ios_moves_it(
     svelte_server, open_session
 ) -> None:
     """iOS moves the visible area down when the add field gets focus, often by
-    the whole keyboard height. The header and the first rows must stay in view."""
+    the whole keyboard height. The header and the first rows must stay in view.
+
+    iOS 26 Safari also shrinks window.innerHeight to the visible height while
+    the keyboard is open (measured on an iPhone); the page height stays."""
     page = open_session("phone", **PHONE)
     page.add_init_script("""(() => {
+        const fullHeight = window.innerHeight;
         const viewport = Object.assign(new EventTarget(), { offsetTop: 0, covered: 0, scale: 1 });
-        Object.defineProperty(viewport, 'height', { get: () => window.innerHeight - viewport.covered });
+        Object.defineProperty(viewport, 'height', { get: () => fullHeight - viewport.covered });
         Object.defineProperty(window, 'visualViewport', { value: viewport });
+        Object.defineProperty(window, 'innerHeight', { get: () => viewport.height });
     })();""")
     api_sign_in(page, svelte_server)
     open_list(
