@@ -150,8 +150,10 @@ checked items, run in the browser so they work offline.
   The bar drops its home-bar gap while the keyboard is open. Trade-off: the
   document does not scroll there, so browser pull-to-refresh and Safari's
   toolbar collapse do not happen on these pages.
-  The list title bar stays at the top edge with a solid background. Options
-  opens its panel below the bar and scrolls it into view.
+  The list title bar stays at the top edge with a solid background. The list
+  scrolls in a box that starts below the bar, and the page itself does not
+  bounce: on iOS 26 either one makes the system blur the top of the screen.
+  Options opens its panel below the bar and scrolls it into view.
 - The add field creates a new item, leaves an existing active item unchanged,
   or unchecks an existing completed item, with feedback to the user. Enter adds
   the typed text unless an arrow key highlights a suggestion; clicking or tapping

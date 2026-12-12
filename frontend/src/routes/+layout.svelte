@@ -107,11 +107,18 @@
 		padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 	}
 
-	/* The fixed list bar sits above both page notices and list rows. Keep
-	   scrolled targets, such as Options, clear of the bar as well. */
+	/* The document itself never bounces: iOS 26 blurs the top of the screen
+	   (status bar and top bar) once the page scrolls, even a little. */
+	:global(:root[data-bottom-bar]),
+	:global(:root[data-bottom-bar] body) {
+		overscroll-behavior: none;
+	}
+
+	/* On a list, the box starts below the fixed top bar, so rows never scroll
+	   under the bar or the status bar; that also triggers the iOS blur. */
 	:global(:root[data-bottom-bar]) .screen:has(:global(.list-top-bar)) {
-		padding-top: calc(var(--touch) + env(safe-area-inset-top));
-		scroll-padding-top: calc(var(--touch) + env(safe-area-inset-top));
+		top: calc(var(--keyboard-top, 0px) + env(safe-area-inset-top) + var(--touch));
+		padding-top: 0;
 	}
 
 	/* Lined up with the right edge of the page column (`.page` in app.css). */

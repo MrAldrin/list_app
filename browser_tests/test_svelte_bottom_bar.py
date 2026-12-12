@@ -148,6 +148,11 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
         assert box_of(header)["y"] == 0
         assert_clear(title)
         expect(header).to_have_css("backdrop-filter", "none")
+        # Rows never scroll under the bar: iOS 26 blurs the top edge then.
+        header_box = box_of(header)
+        assert box_of(screen)["y"] == header_box["y"] + header_box["height"]
+    # Nor may the page itself bounce, which also triggers that blur.
+    expect(page.locator("html")).to_have_css("overscroll-behavior-y", "none")
     assert box_of(page.locator(".connection"))["y"] >= top
     list_menu = page.get_by_role("button", name="List menu")
     list_menu.click()
@@ -243,8 +248,10 @@ def test_screen_follows_the_visible_area_when_ios_moves_it(
     viewport = page.viewport_size
     assert viewport
     keyboard = 300
+    # On a list, the scrolling box starts below the 44px top bar.
+    top_bar = 44
     screen = page.locator(".screen")
-    expect(screen).to_have_css("top", "0px")
+    expect(screen).to_have_css("top", f"{top_bar}px")
     expect(screen).to_have_css("bottom", "0px")
 
     field = page.get_by_role("combobox", name="Add or Search")
@@ -258,7 +265,7 @@ def test_screen_follows_the_visible_area_when_ios_moves_it(
     }""",
         keyboard,
     )
-    expect(screen).to_have_css("top", f"{keyboard}px")
+    expect(screen).to_have_css("top", f"{keyboard + top_bar}px")
     bar = page.locator(".bottom-bar")
     expect(bar).to_have_css("padding-bottom", "0px")
     visible_top = keyboard
@@ -280,7 +287,7 @@ def test_screen_follows_the_visible_area_when_ios_moves_it(
     assert box_of(eggs)["y"] + box_of(eggs)["height"] <= box_of(bar)["y"]
 
     field.blur()
-    expect(screen).to_have_css("top", "0px")
+    expect(screen).to_have_css("top", f"{top_bar}px")
     expect(bar).to_have_css("padding-bottom", "12px")
 
 
