@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
 	const PATHS = {
+		tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+		check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
 		add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
 		remove: 'M19 13H5v-2h14v2z',
 		search:

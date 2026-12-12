@@ -1,8 +1,7 @@
 <!--
 	The top bar of the list page: a back link to the room (the app name on a
-	share link, as NiceGUI), the list name (cut off with "…" when long), the
-	"Options" button (it says "Done" while the options are open) and the list
-	menu. The bar stays at the top of the screen while the page scrolls.
+	share link, as NiceGUI), the list name (cut off with "…" when long) and the
+	list menu. The due bell and Options live in the bottom bar. The bar stays at the top of the screen while the page scrolls.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -12,18 +11,11 @@
 	let {
 		name,
 		roomHref,
-		optionsOpen,
-		onToggleOptions,
-		bell,
 		menu
 	}: {
 		name: string;
 		/** Null on a share link: it gives no way into the room. */
 		roomHref: string | null;
-		optionsOpen: boolean;
-		onToggleOptions: () => void;
-		/** The due bell, before Options. */
-		bell?: Snippet;
 		menu?: Snippet;
 	} = $props();
 </script>
@@ -36,10 +28,6 @@
 	{/if}
 	<h1 title={name}>{name}</h1>
 	<div class="end">
-		{@render bell?.()}
-		<button type="button" aria-expanded={optionsOpen} onclick={onToggleOptions}>
-			{optionsOpen ? 'Done' : 'Options'}
-		</button>
 		{@render menu?.()}
 	</div>
 </header>
@@ -64,11 +52,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	.end > button {
-		color: var(--primary);
-		font-weight: 600;
 	}
 
 	h1 {

@@ -135,12 +135,12 @@ def item_names(page: Page):
 def add_list_tag(page: Page, tag: str) -> None:
     """Add a list tag from Options > Tags, then close the Tags dialog.
 
-    Options stays open (its button then says "Done"), as the callers expect.
+    Options stays open (its button is then named "Done"), as the callers expect.
     """
-    # Options may already be open (its button then says "Done").
+    # Options may already be open (its button is then named "Done").
     toggle = page.get_by_role("button", name=re.compile(r"^(Options|Done)$"))
     expect(toggle).to_be_visible()
-    if toggle.inner_text().strip() == "Options":
+    if toggle.get_attribute("aria-expanded") != "true":
         toggle.click()
     page.get_by_role("button", name="Tags").click()
     tags_dialog = page.get_by_role("dialog", name="Tags")

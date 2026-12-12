@@ -32,6 +32,7 @@
 	import ListMenu from './ListMenu.svelte';
 	import ListOptions from './ListOptions.svelte';
 	import ListTags from './ListTags.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { readReveal } from './reveal.ts';
 	import {
 		addFeedback,
@@ -73,6 +74,16 @@
 	const canEdit = $derived(room.store.canEdit);
 	const online = $derived(room.store.canWrite);
 	let optionsOpen = $state(false);
+	let optionsPanel = $state<HTMLDivElement>();
+
+	// Options open at the top of the list, far from the button in the bottom
+	// bar: bring them into view so the tap visibly does something.
+	async function toggleOptions() {
+		optionsOpen = !optionsOpen;
+		if (!optionsOpen) return;
+		await tick();
+		optionsPanel?.scrollIntoView({ block: 'start' });
+	}
 	let listRemindersOpen = $state(false);
 	let searchText = $state('');
 	// "Show quantities": personal, saved per list in this browser.
@@ -372,15 +383,7 @@
 	}
 </script>
 
-<ListHeader
-	name={list.name}
-	{roomHref}
-	{optionsOpen}
-	onToggleOptions={() => (optionsOpen = !optionsOpen)}
->
-	{#snippet bell()}
-		<DueCenter {room} listUid={list.uid} roomScope={roomDue} />
-	{/snippet}
+<ListHeader name={list.name} {roomHref}>
 	{#snippet menu()}
 		<ListMenu {room} {list} canReset={canReset && online} {onReset} />
 	{/snippet}
@@ -394,6 +397,7 @@
 	/>
 {/if}
 {#if optionsOpen}
+	<div class="options-anchor" bind:this={optionsPanel}></div>
 	<ListOptions
 		bind:showQuantities={() => showQuantities, setShowQuantities}
 		sort={itemSort}
@@ -471,14 +475,35 @@
 {#if filterTags.length > 0 && visibleItems.length === 0}
 	<p class="hidden-count">No items match all selected tags.</p>
 {/if}
-<!-- Add or Search sits at the bottom of the screen, within thumb reach. -->
+<!-- The bottom bar, within thumb reach: the due bell (rarely used) on the
+     left, Add or Search in the centre and Options on the right. The bar looks
+     the same while typing; it only rises above the keyboard. -->
 <BottomBar>
-	<AddItem
-		items={room.store.itemsOf(list.uid)}
-		{canEdit}
-		bind:text={searchText}
-		onAdd={(name) => addItem(list, name)}
-	/>
+	<div class="controls">
+		<div class="side">
+			<DueCenter {room} listUid={list.uid} roomScope={roomDue} />
+		</div>
+		<div class="field">
+			<AddItem
+				items={room.store.itemsOf(list.uid)}
+				{canEdit}
+				bind:text={searchText}
+				onAdd={(name) => addItem(list, name)}
+			/>
+		</div>
+		<div class="side">
+			<button
+				class="options"
+				class:open={optionsOpen}
+				type="button"
+				aria-label={optionsOpen ? 'Done' : 'Options'}
+				aria-expanded={optionsOpen}
+				onclick={toggleOptions}
+			>
+				<Icon name={optionsOpen ? 'check' : 'tune'} />
+			</button>
+		</div>
+	</div>
 </BottomBar>
 {#if editing}
 	{@const item = editing}
@@ -499,6 +524,51 @@
 {/if}
 
 <style>
+	/* Suggestions span the whole bar, not only the pill. */
+	.controls {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.field {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.field :global(.add) {
+		position: static;
+	}
+
+	/* Round side buttons, like the Add pill. */
+	.side :global(button) {
+		width: var(--touch);
+		height: var(--touch);
+		border: 1px solid var(--control-border);
+		border-radius: 50%;
+		background: var(--surface);
+		box-shadow: var(--shadow);
+	}
+
+	.options {
+		display: grid;
+		place-items: center;
+		padding: 0;
+		color: var(--text);
+	}
+
+	.options.open {
+		border-color: var(--primary);
+		background: var(--primary);
+		color: var(--primary-text);
+	}
+
+	/* Options open above the list; keep them clear of the sticky top bar. */
+	.options-anchor {
+		scroll-margin-top: calc(var(--touch) + env(safe-area-inset-top));
+	}
+
 	.items {
 		list-style: none;
 		margin: 0;

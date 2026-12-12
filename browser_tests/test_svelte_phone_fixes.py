@@ -92,12 +92,11 @@ def test_list_top_bar_holds_the_name_between_arrow_and_menus(
     bar = page.locator("header.bar")
     heading = bar.get_by_role("heading", level=1)
     back = bar.get_by_role("link", name="Back to room")
-    options = bar.get_by_role("button", name="Options")
     menu = bar.get_by_role("button", name="List menu")
 
-    # In the bar, in order: arrow, name, Options, menu; the name is cut off
-    # with "…" and nothing leaves the screen.
-    boxes = [e.bounding_box() for e in (back, heading, options, menu)]
+    # In the bar, in order: arrow, name, menu; the name is cut off with "…"
+    # and nothing leaves the screen.
+    boxes = [e.bounding_box() for e in (back, heading, menu)]
     assert all(boxes)
     for left, right in pairwise(boxes):
         assert left["x"] + left["width"] <= right["x"] + 1, boxes
@@ -108,11 +107,13 @@ def test_list_top_bar_holds_the_name_between_arrow_and_menus(
     # The full name stays available as the heading's name.
     expect(heading).to_have_text(LONG_NAME)
 
-    # Options (outside the menu) still toggles; the menu has dark mode, no
-    # button for it sits in the bar.
-    options.click()
-    expect(bar.get_by_role("button", name="Done")).to_be_visible()
-    bar.get_by_role("button", name="Done").click()
+    # Options and the bell live in the bottom bar, not the top bar. The menu
+    # has dark mode; no button for it sits in the bar.
+    expect(bar.get_by_role("button", name="Options")).to_have_count(0)
+    bottom = page.locator(".bottom-bar")
+    bottom.get_by_role("button", name="Options").click()
+    bottom.get_by_role("button", name="Done").click()
+    expect(bottom.get_by_role("button", name="Options")).to_be_visible()
     expect(bar.get_by_role("button", name="Dark mode")).to_have_count(0)
     menu.click()
     expect(page.get_by_role("button", name="Dark mode")).to_be_visible()

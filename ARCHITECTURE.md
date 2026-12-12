@@ -133,10 +133,13 @@ checked items, run in the browser so they work offline.
   the screen: **Add or Search** on a list and **Add New List** in a room. Up to two
   toasts show above the bottom bar, clear of suggestions and the phone keyboard.
   When space is short, only the newest toasts that fit show.
-- The bottom bar has two looks. While no field in it has focus, its control is
-  a pill that floats over the list just above the home bar; its round ends
-  clear the rounded screen corners. While typing, it is a full-width strip on
-  the keyboard. A touch outside the bar while typing only closes the keyboard;
+- On a list, the bottom bar holds the due bell (left, rarely used), the
+  Add or Search pill (centre) and Options (right). These controls look the
+  same whether or not you type, so Options needs one tap even while typing.
+- The bottom bar has two looks. While no field in it has focus, its controls
+  float over the list just above the home bar; their round ends clear the
+  rounded screen corners. While typing, they sit on a full-width strip on the
+  keyboard. A touch outside the bar while typing only closes the keyboard;
   it does not act on what was tapped. Toasts still take taps.
 - Pages with a bottom bar scroll inside a screen box, not the whole document.
   While the phone keyboard is open, the box covers only the part of the screen
@@ -146,8 +149,8 @@ checked items, run in the browser so they work offline.
   The bar drops its home-bar gap while the keyboard is open. Trade-off: the
   document does not scroll there, so browser pull-to-refresh and Safari's
   toolbar collapse do not happen on these pages.
-  Back, Options, the title, and the ⋮ menus stay in the top bar. These controls
-  are used less often, and Options opens its panel at the top.
+  Back, the title, and the ⋮ menus stay in the top bar. Options opens its
+  panel at the top of the list and scrolls it into view.
 - The add field creates a new item, leaves an existing active item unchanged,
   or unchecks an existing completed item, with feedback to the user. Enter adds
   the typed text unless an arrow key highlights a suggestion; clicking or tapping

@@ -7,7 +7,7 @@
 	the next item can be typed at once. Suggestions open above the bottom bar.
 	While blank, the same list offers usual items only on focus.
 
-	In the bottom bar's compact look (no field focus), the form is one pill: a
+	The form is one pill with round ends, the same with or without focus: a
 	search icon, the field and a round + button. A press on + with a blank field
 	opens the field instead.
 -->
@@ -217,24 +217,9 @@
 		position: relative;
 	}
 
+	/* One pill with round ends. The bottom bar only changes its width. */
 	form {
 		display: flex;
-		gap: 0.5rem;
-		padding: 0.5rem 0;
-	}
-
-	input {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.search-icon,
-	.plus {
-		display: none;
-	}
-
-	/* The compact look: one pill with round ends (see BottomBar.svelte). */
-	:global(.compact) form {
 		align-items: center;
 		gap: 0.25rem;
 		padding: 0 0.25rem 0 0.75rem;
@@ -244,20 +229,32 @@
 		box-shadow: var(--shadow);
 	}
 
-	:global(.compact) .search-icon {
+	/* Keyboard focus rings the whole pill, not the field inside it. */
+	form:has(input:focus-visible) {
+		outline: 3px solid var(--focus);
+		outline-offset: 2px;
+	}
+
+	.search-icon {
 		display: block;
 		color: var(--text-muted);
 	}
 
-	:global(.compact) input {
+	input {
+		flex: 1;
+		min-width: 0;
 		padding-left: 0.25rem;
 		border: 0;
 		background: transparent;
 	}
 
+	input:focus-visible {
+		outline: none;
+	}
+
 	/* A round + inside the pill. The button keeps the full touch size; only
 	   the circle inside it is drawn. */
-	:global(.compact) button {
+	form button {
 		display: grid;
 		place-items: center;
 		padding: 0;
@@ -265,7 +262,7 @@
 		background: transparent;
 	}
 
-	:global(.compact) .plus {
+	.plus {
 		display: grid;
 		place-items: center;
 		width: 2.25rem;
@@ -275,7 +272,7 @@
 		color: var(--primary-text);
 	}
 
-	:global(.compact) .label {
+	.label {
 		position: absolute;
 		width: 1px;
 		height: 1px;
