@@ -1,6 +1,6 @@
 /* Static, local-only gallery. All preview directions share this synthetic data and interaction layer. */
 const DRAFTS = [
-	{ id: 'reference', level: 0, name: 'Current reference', style: 'Classic baseline', concept: 'The current ListR arrangement: centered room list, compact top bar, one-line item rows, tags, and bottom add bar.', seam: 'Reference baseline — copied as a static prototype; no live app code or data.' },
+	{ id: 'reference', level: 0, name: 'Current reference', style: 'Mobile baseline', concept: 'The current ListR arrangement: centered room list, compact top bar, one-line rows and a floating Add or Search field between the bell and Options.', seam: 'Reference baseline — copied as a static prototype; no live app code or data.' },
 	{ id: 'porcelain-ink', level: 1, name: 'Porcelain Ink', style: 'Near-neutral', concept: 'Almost-black ink on soft porcelain. A quiet palette lets item text carry the hierarchy.', seam: 'Palette-only: same reference DOM, geometry, spacing, shapes, labels, and control positions.' },
 	{ id: 'citrus-grove', level: 1, name: 'Citrus Grove', style: 'Cream + forest', concept: 'Warm paper and forest green make a bright, grounded palette without moving a single control.', seam: 'Palette-only: same reference DOM and geometry; only color values differ.' },
 	{ id: 'marine-signal', level: 1, name: 'Marine Signal', style: 'Cyan + navy', concept: 'Cool pale-cyan surfaces and deep navy text give the exact layout a crisp, coastal feel.', seam: 'Palette-only: same reference DOM and geometry; only color values differ.' },
@@ -30,31 +30,39 @@ const LEVELS = [
 	{ id: 4, title: '04 · Unrestricted experiments', sub: 'Five original metaphors. Assumptions stay inside this local prototype.' }
 ];
 
+// Use the local calendar day when the gallery opens, even across DST changes.
+const opened = new Date();
+function sampleDay(offset) {
+	const date = new Date(Date.UTC(opened.getFullYear(), opened.getMonth(), opened.getDate() + offset));
+	return date.toISOString().slice(0, 10);
+}
+const today = sampleDay(0);
+const tomorrow = sampleDay(1);
 const LISTS = [
 	{ id: 'weekly', name: 'Weekly shop', tint: 'leaf', items: [
-		{ id: 'bananas', name: 'Ripe bananas', notes: 'Choose a small bunch; green tips are fine.', quantity: 6, tags: ['Produce'], due: '2026-11-06', done: false },
-		{ id: 'oat-milk', name: 'Barista oat milk', notes: 'The unsweetened carton with the blue cap.', quantity: 2, tags: ['Chilled', 'Pantry'], due: '2026-11-06', due_time: '17:00', due_timezone: 'Europe/Oslo', done: false },
-		{ id: 'olive-oil', name: 'Extra-virgin olive oil', notes: 'Medium bottle for everyday cooking.', quantity: 1, tags: ['Pantry'], due: '2026-11-08', done: false },
-		{ id: 'batteries', name: 'AA batteries for the hallway sensor', notes: 'Check the drawer before buying; we may have a spare pack.', quantity: 2, tags: ['Home'], due: '2026-11-04', due_time: '09:00', due_timezone: 'Europe/Oslo', done: false },
+		{ id: 'bananas', name: 'Ripe bananas', notes: 'Choose a small bunch; green tips are fine.', quantity: 6, tags: ['Produce'], due: sampleDay(0), done: false },
+		{ id: 'oat-milk', name: 'Barista oat milk', notes: 'The unsweetened carton with the blue cap.', quantity: 2, tags: ['Chilled', 'Pantry'], due: sampleDay(0), due_time: '17:00', due_timezone: 'Europe/Oslo', done: false },
+		{ id: 'olive-oil', name: 'Extra-virgin olive oil', notes: 'Medium bottle for everyday cooking.', quantity: 1, tags: ['Pantry'], due: sampleDay(2), done: false },
+		{ id: 'batteries', name: 'AA batteries for the hallway sensor', notes: 'Check the drawer before buying; we may have a spare pack.', quantity: 2, tags: ['Home'], due: sampleDay(-2), due_time: '09:00', due_timezone: 'Europe/Oslo', done: false },
 		{ id: 'coffee-filters', name: 'Coffee filters', notes: '', quantity: 1, tags: ['Pantry'], due: '', done: true },
 		{ id: 'tiny-yogurt', name: 'Tiny-batch raspberry yogurt', notes: 'The individual cups, not the large tub.', quantity: 4, tags: ['Chilled'], due: '', done: true },
 		{ id: 'dish-soap', name: 'Dish soap', notes: '', quantity: 1, tags: ['Home'], due: '', done: false }
 	] },
 	{ id: 'cabin', name: 'Weekend cabin restock', tint: 'sky', items: [
-		{ id: 'kindling', name: 'Dry kindling and long fireplace matches', notes: 'Store in the covered box by the woodshed.', quantity: 3, tags: ['Cabin', 'Outdoor'], due: '2026-11-07', done: false },
-		{ id: 'coffee-beans', name: 'Whole-bean coffee', notes: 'Medium roast for the grinder.', quantity: 1, tags: ['Pantry'], due: '2026-11-08', done: false },
+		{ id: 'kindling', name: 'Dry kindling and long fireplace matches', notes: 'Store in the covered box by the woodshed.', quantity: 3, tags: ['Cabin', 'Outdoor'], due: sampleDay(1), done: false },
+		{ id: 'coffee-beans', name: 'Whole-bean coffee', notes: 'Medium roast for the grinder.', quantity: 1, tags: ['Pantry'], due: sampleDay(2), done: false },
 		{ id: 'sheets', name: 'Fresh sheets for the upstairs bunk room', notes: 'Two single sets, cotton if available.', quantity: 2, tags: ['Cabin'], due: '', done: false },
 		{ id: 'lantern', name: 'Rechargeable lantern', notes: '', quantity: 1, tags: ['Outdoor'], due: '', done: true }
 	] },
 	{ id: 'garden', name: 'Garden & greenhouse · spring reset', tint: 'gold', items: [
-		{ id: 'compost', name: 'Seed-starting compost', notes: 'Fine-texture mix for the small trays.', quantity: 2, tags: ['Garden'], due: '2026-11-10', done: false },
+		{ id: 'compost', name: 'Seed-starting compost', notes: 'Fine-texture mix for the small trays.', quantity: 2, tags: ['Garden'], due: sampleDay(4), done: false },
 		{ id: 'twine', name: 'Soft garden twine', notes: '', quantity: 1, tags: ['Garden', 'Tools'], due: '', done: false },
-		{ id: 'gloves', name: 'Waterproof gloves for pruning roses', notes: 'Measure hand size first; the last pair pinched.', quantity: 1, tags: ['Tools'], due: '2026-11-12', done: true }
+		{ id: 'gloves', name: 'Waterproof gloves for pruning roses', notes: 'Measure hand size first; the last pair pinched.', quantity: 1, tags: ['Tools'], due: sampleDay(6), done: true }
 	] },
 	{ id: 'first-aid', name: 'First-aid kit', tint: 'rose', items: [
-		{ id: 'bandages', name: 'Assorted fabric bandages', notes: 'Include a few larger dressings.', quantity: 2, tags: ['Health'], due: '2026-11-06', done: false },
+		{ id: 'bandages', name: 'Assorted fabric bandages', notes: 'Include a few larger dressings.', quantity: 2, tags: ['Health'], due: sampleDay(0), done: false },
 		{ id: 'saline', name: 'Sterile saline pods', notes: '', quantity: 1, tags: ['Health'], due: '', done: false },
-		{ id: 'pain-relief', name: 'Children’s pain relief — check expiry', notes: 'Ask the pharmacist if the box date is unclear.', quantity: 1, tags: ['Health'], due: '2026-11-09', done: true }
+		{ id: 'pain-relief', name: 'Children’s pain relief — check expiry', notes: 'Ask the pharmacist if the box date is unclear.', quantity: 1, tags: ['Health'], due: sampleDay(3), done: true }
 	] }
 ];
 
@@ -69,7 +77,7 @@ function addInputId(list) { return `add-${addInputPrefix}${list.id}`; }
 
 function routeState() {
 	const params = new URLSearchParams(location.search);
-	const compare = (params.get('compare') || '').split(',').filter((id) => DRAFTS.some((draft) => draft.id === id && draft.level > 0));
+	const compare = (params.get('compare') || '').split(',').filter((id) => DRAFTS.some((draft) => draft.id === id));
 	const draft = DRAFTS.find((item) => item.id === params.get('draft'));
 	return {
 		draft: draft?.id || '',
@@ -105,18 +113,18 @@ function dateLabel(value) {
 	const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(value);
 	if (!match) return value;
 	const date = new Date(`${value}T12:00:00`);
-	return date.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+	return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
 }
 function dueStatus(value) {
 	if (!value) return '';
-	if (value < '2026-11-06') return 'Overdue';
-	if (value === '2026-11-06') return 'Today';
-	if (value === '2026-11-07') return 'Tomorrow';
+	if (value < today) return 'Overdue';
+	if (value === today) return 'Today';
+	if (value === tomorrow) return 'Tomorrow';
 	return '';
 }
 function dueDisplay(item) {
 	if (!item.due) return '';
-	const status = dueStatus(item.due);
+	const status = item.done ? '' : dueStatus(item.due);
 	return `${status ? `${status} · ` : ''}${dateLabel(item.due)}${item.due_time ? ` · ${item.due_time}` : ''}`;
 }
 function tagMarkup(tags) {
@@ -125,19 +133,24 @@ function tagMarkup(tags) {
 function listTags(list) {
 	return [...new Set(list.items.flatMap((item) => item.tags))].sort((a, b) => a.localeCompare(b));
 }
+// Fixed sample settings: a filter and its item letters use the same ink.
+function tagInk(tag) {
+	const palette = { Chilled: 0, Home: 1, Pantry: 2, Produce: 3, Outdoor: 1, Tools: 2 };
+	return `--tag-color: var(--tag-${Object.hasOwn(palette, tag) ? palette[tag] : 0})`;
+}
 function referenceItem(item, list, index = 0) {
 	const tags = item.tags;
 	const letter = (tag) => {
 		const first = tag.trim().charAt(0).toLocaleUpperCase();
 		return esc(first || '?');
 	};
-	const status = dueStatus(item.due);
-	const due = item.due ? `<span class="ref-date">${esc(dateLabel(item.due))}</span>${status ? `<span class="ref-due ${status === 'Overdue' ? 'danger' : status === 'Today' ? 'warning' : ''}">${esc(status)}</span>` : ''}${item.due_time ? `<span class="ref-time">${esc(item.due_time)}</span>` : ''}` : '';
+	const status = item.done ? '' : dueStatus(item.due);
+	const due = item.due ? `<span class="ref-date">${esc(dateLabel(item.due))}</span>${status ? `<span class="ref-due ${status === 'Overdue' ? 'danger' : status === 'Today' ? 'warning' : ''}">${esc(status)}</span>` : ''}` : '';
 	const notes = item.notes ? `<span class="ref-note-mark" title="${esc(item.notes)}" aria-label="Has notes">${sourceIcon('note')}</span>` : '';
 	const qty = item.quantity > 1 ? `<span class="ref-quantity">×${esc(item.quantity)}</span>` : '';
-	const itemTags = tags.map((tag) => `<button type="button" class="ref-item-tag ${item.tags.includes(tag) ? 'selected' : ''}" data-action="toggle-item-tag" data-list-id="${esc(list.id)}" data-item-id="${esc(item.id)}" data-tag="${esc(tag)}" aria-label="${esc(tag)} tag for ${esc(item.name)}" aria-pressed="${item.tags.includes(tag)}" title="${esc(tag)}"><span>${letter(tag)}</span></button>`).join('');
+	const itemTags = tags.map((tag) => `<button type="button" class="ref-item-tag selected" style="${tagInk(tag)}" data-action="toggle-item-tag" data-list-id="${esc(list.id)}" data-item-id="${esc(item.id)}" data-tag="${esc(tag)}" aria-label="${esc(tag)} tag for ${esc(item.name)}" aria-pressed="${item.tags.includes(tag)}" title="${esc(tag)}"><span>${letter(tag)}</span></button>`).join('');
 	return `<div class="ref-item ${item.done ? 'done' : ''}" data-item-id="${esc(item.id)}" data-item-index="${index}">
-		<label class="ref-check-target"><input type="checkbox" data-action="check" data-item-id="${esc(item.id)}" aria-label="Mark ${esc(item.name)} ${item.done ? 'to do' : 'done'}" ${item.done ? 'checked' : ''}><span aria-hidden="true" class="ref-check-art"></span></label>
+		<label class="ref-check-target"><input type="checkbox" data-action="check" data-item-id="${esc(item.id)}" aria-label="Mark ${esc(item.name)} ${item.done ? 'to do' : 'done'}" ${item.done ? 'checked' : ''}></label>
 		<button type="button" class="ref-item-name" data-action="edit" data-item-id="${esc(item.id)}" aria-label="Edit ${esc(item.name)}"><span>${esc(item.name)}</span>${notes}${qty}${due}</button>
 		<div class="ref-item-tags" aria-label="Tags for ${esc(item.name)}">${itemTags}</div>
 	</div>`;
@@ -180,14 +193,30 @@ function referenceItems(list) {
 function referenceTagStrip(list) {
 	const tags = listTags(list);
 	if (!tags.length) return '';
-	return `<ul class="ref-tag-strip" data-intentional-scroll="tag filters" aria-label="Filter items by tag">${tags.map((tag) => `<li><button type="button" class="ref-tag ${activeFilters.has(tag) ? 'on' : ''}" data-action="filter-tag" data-tag="${esc(tag)}" aria-pressed="${activeFilters.has(tag)}">${esc(tag)}</button></li>`).join('')}${activeFilters.size ? '<li><button type="button" class="ref-tag ref-clear" data-action="clear-tags">Clear</button></li>' : ''}</ul>`;
+	return `<ul class="ref-tag-strip" data-intentional-scroll="tag filters" aria-label="Filter items by tag">${tags.map((tag) => `<li><button type="button" style="${tagInk(tag)}" class="ref-tag ${activeFilters.has(tag) ? 'on' : ''}" data-action="filter-tag" data-tag="${esc(tag)}" aria-pressed="${activeFilters.has(tag)}">${esc(tag)}</button></li>`).join('')}${activeFilters.size ? '<li><button type="button" class="ref-tag ref-clear" data-action="clear-tags">Clear</button></li>' : ''}</ul>`;
+}
+function dueBell(items) {
+	const due = dueSoonCount(items);
+	const overdue = overdueCount(items);
+	return `<button class="ref-due-control" type="button" disabled title="Illustrative only — due center is not connected" aria-label="Due items (illustrative)">${sourceIcon('bell')}${due ? `<span class="ref-due-badge${overdue ? ' overdue' : ''}">${due}</span>` : ''}</button>`;
 }
 function referenceAddForm(list) {
-	return `<div class="ref-bottom-bar"><form class="ref-add-form" data-action="add" data-list-id="${esc(list.id)}"><label class="visually-hidden" for="${esc(addInputId(list))}">Item name</label><input id="${esc(addInputId(list))}" name="item" maxlength="160" placeholder="Add or Search" required autocomplete="off"><button class="ref-add-button" type="submit">Add</button></form></div>`;
+	return `<div class="ref-bottom-bar"><div class="ref-controls">
+		${dueBell(list.items)}
+		<form class="ref-add-form" data-action="add" data-list-id="${esc(list.id)}">
+			${sourceIcon('search')}
+			<label class="visually-hidden" for="${esc(addInputId(list))}">Item name</label>
+			<input id="${esc(addInputId(list))}" name="item" maxlength="160" placeholder="Add or Search" required autocomplete="off">
+			<button class="ref-add-button" type="submit" aria-label="Add"><span>${sourceIcon('add')}</span></button>
+		</form>
+		<button class="ref-options" type="button" disabled aria-label="Options (illustrative)" title="Illustrative only — Options panel is not connected">${sourceIcon('tune')}</button>
+	</div></div>`;
 }
 // Existing app Material Design icon paths; see README for source and license.
 function sourceIcon(name) {
 	const paths = {
+		tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+		search: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
 		add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
 		back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
 		note: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
@@ -200,18 +229,20 @@ function sourceIcon(name) {
 }
 function sourceRoomCard(entry) {
 	const due = dueSoonCount(entry.items);
-	return `<li class="card list-row"><button class="ref-list-link" type="button" data-action="open-list" data-list-id="${esc(entry.id)}" aria-label="Open ${esc(entry.name)}"><span>${esc(entry.name)}</span></button>${due ? `<span class="ref-list-due">${due} due</span>` : ''}<button type="button" class="ref-room-icon" disabled title="Illustrative only — renaming lists is outside this preview" aria-label="Rename ${esc(entry.name)} (illustrative)">${sourceIcon('edit')}</button><button type="button" class="ref-room-icon danger" disabled title="Illustrative only — deleting lists is outside this preview" aria-label="Delete ${esc(entry.name)} (illustrative)">${sourceIcon('delete')}</button></li>`;
+	const overdue = overdueCount(entry.items);
+	return `<li class="card list-row"><button class="ref-list-link" type="button" data-action="open-list" data-list-id="${esc(entry.id)}" aria-label="Open ${esc(entry.name)}"><span>${esc(entry.name)}</span></button>${due ? `<span class="ref-list-due${overdue ? ' overdue' : ''}">${due} due${overdue ? `, ${overdue} overdue` : ''}</span>` : ''}<button type="button" class="ref-room-icon" disabled title="Illustrative only — renaming lists is outside this preview" aria-label="Rename ${esc(entry.name)} (illustrative)">${sourceIcon('edit')}</button><button type="button" class="ref-room-icon danger" disabled title="Illustrative only — deleting lists is outside this preview" aria-label="Delete ${esc(entry.name)} (illustrative)">${sourceIcon('delete')}</button></li>`;
 }
 function dueSoonCount(items) {
-	return items.filter((item) => !item.done && item.due && item.due <= '2026-11-07').length;
+	return items.filter((item) => !item.done && item.due && item.due <= tomorrow).length;
+}
+function overdueCount(items) {
+	return items.filter((item) => !item.done && item.due && item.due < today).length;
 }
 function sourceRoomHeader() {
-	const due = dueSoonCount(LISTS.flatMap((entry) => entry.items));
-	return `<header class="ref-room-header"><span class="ref-brand" aria-hidden="true">List<b>R</b></span><h1 class="ref-room-heading"><button class="ref-room-switch" type="button" disabled title="Illustrative only — the room switcher is not connected"><span class="ref-room-name">Birch House</span><span aria-hidden="true">⌄</span></button></h1><button class="ref-due-control" type="button" disabled title="Illustrative only — due center is not connected" aria-label="Due items (illustrative)">${sourceIcon('bell')}${due ? `<span class="ref-due-badge">${due}</span>` : ''}</button><button class="ref-room-menu" type="button" disabled title="Illustrative only — room menu is not connected" aria-label="Room menu (illustrative)">${sourceIcon('menu')}</button></header>`;
+	return `<header class="ref-room-header"><span class="ref-brand" aria-hidden="true">List<b>R</b></span><h1 class="ref-room-heading"><button class="ref-room-switch" type="button" disabled title="Illustrative only — the room switcher is not connected"><span class="ref-room-name">Birch House</span><span aria-hidden="true">⌄</span></button></h1>${dueBell(LISTS.flatMap((entry) => entry.items))}<button class="ref-room-menu" type="button" disabled title="Illustrative only — room menu is not connected" aria-label="Room menu (illustrative)">${sourceIcon('menu')}</button></header>`;
 }
 function sourceListHeader(list) {
-	const due = dueSoonCount(list.items);
-	return `<header class="ref-list-header"><button class="ref-back" type="button" data-action="room" aria-label="Back to room">${sourceIcon('back')}</button><h1 title="${esc(list.name)}">${esc(list.name)}</h1><button class="ref-due-control" type="button" disabled title="Illustrative only — due center is not connected" aria-label="Due items (illustrative)">${sourceIcon('bell')}${due ? `<span class="ref-due-badge">${due}</span>` : ''}</button><button class="ref-options" type="button" disabled title="Illustrative only — Options panel is not connected">Options</button><button class="ref-room-menu" type="button" disabled title="Illustrative only — list menu is not connected" aria-label="List menu (illustrative)">${sourceIcon('menu')}</button></header>`;
+	return `<header class="ref-list-header"><button class="ref-back" type="button" data-action="room" aria-label="Back to room">${sourceIcon('back')}</button><h1 title="${esc(list.name)}">${esc(list.name)}</h1><button class="ref-room-menu" type="button" disabled title="Illustrative only — list menu is not connected" aria-label="List menu (illustrative)">${sourceIcon('menu')}</button></header>`;
 }
 function sharedReference(draft, view, list) {
 	const roomBody = `<main class="ref-page"><div class="ref-page-content">${sourceRoomHeader()}<ul class="ref-list-rows">${LISTS.map(sourceRoomCard).join('')}</ul></div>${referenceRoomAddButton()}</main>`;
@@ -225,7 +256,7 @@ function railPreview(draft, view, list) {
 	const sidebar = `<aside class="rail-sidebar" data-intentional-scroll="list navigation"><p class="eyebrow">BIRCH HOUSE · LIST INDEX</p><div class="rail-links">${LISTS.map((entry) => `<button type="button" class="rail-link ${entry.id === list.id ? 'selected' : ''}" data-action="open-list" data-list-id="${esc(entry.id)}"><span>${esc(entry.name)}</span><small>${listSummary(entry).open} open</small></button>`).join('')}</div><p class="assumption">Local list navigation<br><b>Not a room switcher</b></p></aside>`;
 	const content = view === 'room'
 		? `<main class="rail-main"><p class="eyebrow">ROOM INDEX · 4 LISTS</p><h2>Everything at Birch House.</h2><p class="intro-line">Choose a list from the index or from these larger cards.</p>${roomDirectory('rail-directory')}${roomAddButton()}</main>`
-		: `<main class="rail-main">${listHeading(list)}<div class="rail-tagline">${tagMarkup(listTags(list))}</div>${itemList(list)}${addItemForm(list)}</main>`;
+		: `<main class="rail-main">${listHeading(list)}<div class="rail-tagline">${tagMarkup(listTags(list))}</div>${itemList(list)}${referenceAddForm(list)}</main>`;
 	return `<article class="prototype composition index-rail skin-index-rail" data-draft-id="${draft.id}" data-freedom="${draft.level}" data-view="${view}" data-mode="${routeState().mode}"><header class="composition-top"><span class="brand-small">ListR <i>· Birch House</i></span><span>LIST INDEX</span></header><div class="rail-layout">${sidebar}${content}</div></article>`;
 }
 function groupedByTag(list) {
@@ -240,7 +271,7 @@ function groupedByTag(list) {
 function atlas(draft, view, list) {
 	const content = view === 'room'
 		? `<main class="atlas-main"><div class="atlas-title"><p class="eyebrow">THE HOUSE INDEX</p><h2>Pick your next aisle.</h2><p>Each card is a list, not a new category.</p></div>${roomDirectory('atlas-directory')}${roomAddButton()}</main>`
-		: `<main class="atlas-main"><div class="atlas-title"><p class="eyebrow">TAG ATLAS · DISPLAY GROUPS ONLY</p><h2>${esc(list.name)}</h2><p>Grouped by each item’s first tag; all tags remain on the item.</p></div><div class="atlas-groups">${groupedByTag(list)}</div>${addItemForm(list)}</main>`;
+		: `<main class="atlas-main"><div class="atlas-title"><p class="eyebrow">TAG ATLAS · DISPLAY GROUPS ONLY</p><h2>${esc(list.name)}</h2><p>Grouped by each item’s first tag; all tags remain on the item.</p></div><div class="atlas-groups">${groupedByTag(list)}</div>${referenceAddForm(list)}</main>`;
 	return `<article class="prototype composition category-atlas skin-category-atlas" data-draft-id="${draft.id}" data-freedom="${draft.level}" data-view="${view}" data-mode="${routeState().mode}"><header class="atlas-header"><span class="atlas-mark" aria-hidden="true">A</span><span><b>Birch House</b><small>THE COMMON ROOM</small></span><span class="atlas-edition">FIELD INDEX · 01</span></header>${content}</article>`;
 }
 function dueGroup(item) {
@@ -258,21 +289,21 @@ function todayLedger(draft, view, list) {
 	const timeline = [...groups.entries()].map(([name, items]) => `<section class="timeline-group"><div class="timeline-date"><span class="timeline-dot" aria-hidden="true"></span><h3>${esc(name)}</h3><span>${items.length} item${items.length === 1 ? '' : 's'}</span></div>${items.map((item, index) => itemMarkup(item, index, 'timeline-item')).join('')}</section>`).join('');
 	const content = view === 'room'
 		? `<main class="today-main"><p class="eyebrow">BIRCH HOUSE · THE DATEBOOK</p><h2>Lists with a next step.</h2><p class="intro-line">Dates are a display cue, not a reminder.</p><div class="datebook-lists">${LISTS.map((entry) => `<button class="datebook-row" type="button" data-action="open-list" data-list-id="${esc(entry.id)}"><span class="datebook-icon">${listSummary(entry).due.toString().padStart(2, '0')}</span><span><b>${esc(entry.name)}</b><small>${listSummary(entry).open} open · ${listSummary(entry).due} dated</small></span><span aria-hidden="true">→</span></button>`).join('')}</div>${roomAddButton()}</main>`
-		: `<main class="today-main"><p class="eyebrow">DATEBOOK · BIRCH HOUSE</p><h2>${esc(list.name)}</h2><p class="intro-line">Dated items are grouped first; nothing is hidden.</p><div class="timeline">${timeline}</div>${addItemForm(list)}</main>`;
+		: `<main class="today-main"><p class="eyebrow">DATEBOOK · BIRCH HOUSE</p><h2>${esc(list.name)}</h2><p class="intro-line">Dated items are grouped first; nothing is hidden.</p><div class="timeline">${timeline}</div>${referenceAddForm(list)}</main>`;
 	return `<article class="prototype composition today-ledger skin-today-ledger" data-draft-id="${draft.id}" data-freedom="${draft.level}" data-view="${view}" data-mode="${routeState().mode}"><header class="today-header"><span class="today-logo">DAY<br>BOOK</span><div><b>Birch House</b><small>shared lists · date view</small></div><span class="today-count">${view === 'room' ? '04 LISTS' : `${listSummary(list).due} DATED`}</span></header>${content}</article>`;
 }
 function splitSheet(draft, view, list) {
 	const listNav = `<aside class="split-overview" aria-label="Room inventory"><p class="eyebrow">ROOM INVENTORY · BIRCH HOUSE</p><h3>The other sheets</h3><div class="split-summary-grid">${LISTS.map((entry, index) => `<button type="button" class="split-summary-card ${entry.id === list.id ? 'active' : ''}" data-action="open-list" data-list-id="${esc(entry.id)}"><span class="split-number">0${index + 1}</span><b>${esc(entry.name)}</b><small>${entry.id === list.id ? 'Current sheet · ' : ''}${listSummary(entry).open} open · ${listSummary(entry).due} dated</small></button>`).join('')}</div><p class="assumption">Room overview stays below the work on phones. No room switcher is added.</p></aside>`;
 	const pane = view === 'room'
 		? `<main class="split-work"><p class="eyebrow">ROOM OVERVIEW</p><h2>Choose a sheet.</h2><p class="intro-line">Lists stay in the left index and in this overview.</p><div class="split-cards">${LISTS.map((entry) => roomListCard(entry)).join('')}</div>${roomAddButton()}</main>`
-		: `<main class="split-work"><div class="split-work-head"><p class="eyebrow">ACTIVE SHEET</p><p class="sheet-count">${list.items.length} lines</p></div>${listHeading(list)}<div class="split-summary">${listSummary(list).open} still to do <span>·</span> ${listSummary(list).due} dated</div>${itemList(list, 'sheet-items')}${addItemForm(list)}</main>`;
-	return `<article class="prototype composition split-sheet skin-split-sheet" data-draft-id="${draft.id}" data-freedom="${draft.level}" data-view="${view}" data-mode="${routeState().mode}"><header class="split-header"><button type="button" data-action="room" class="split-room-link">BIRCH HOUSE</button><span>SHARED PAPERS / 2026</span><span>● LOCAL DEMO</span></header><div class="split-layout">${pane}${view === 'list' ? listNav : ''}</div></article>`;
+		: `<main class="split-work"><div class="split-work-head"><p class="eyebrow">ACTIVE SHEET</p><p class="sheet-count">${list.items.length} lines</p></div>${listHeading(list)}<div class="split-summary">${listSummary(list).open} still to do <span>·</span> ${listSummary(list).due} dated</div>${itemList(list, 'sheet-items')}${referenceAddForm(list)}</main>`;
+	return `<article class="prototype composition split-sheet skin-split-sheet" data-draft-id="${draft.id}" data-freedom="${draft.level}" data-view="${view}" data-mode="${routeState().mode}"><header class="split-header"><button type="button" data-action="room" class="split-room-link">BIRCH HOUSE</button><span>SHARED PAPERS / ${opened.getFullYear()}</span><span>● LOCAL DEMO</span></header><div class="split-layout">${pane}${view === 'list' ? listNav : ''}</div></article>`;
 }
 function mosaic(draft, view, list) {
 	const cards = list.items.map((item, index) => `<article class="mosaic-item ${item.done ? 'is-done' : ''}" data-item-id="${esc(item.id)}"><div class="mosaic-card-top"><span class="card-number">${String(index + 1).padStart(2, '0')}</span><label class="check-target"><input type="checkbox" data-action="check" data-item-id="${esc(item.id)}" aria-label="Mark ${esc(item.name)} ${item.done ? 'to do' : 'done'}" ${item.done ? 'checked' : ''}><span class="check-art" aria-hidden="true"></span></label></div><button class="mosaic-title" type="button" data-action="edit" data-item-id="${esc(item.id)}">${esc(item.name)}</button>${item.notes ? `<p class="item-note">${esc(item.notes)}</p>` : ''}<div class="mosaic-details"><span class="quantity-label">Quantity <b>${item.quantity}</b></span>${item.due ? `<span class="due-label">${esc(dueDisplay(item))}</span>` : `<span class="due-label">No date</span>`}</div><div class="item-tags">${tagMarkup(item.tags)}</div><span class="mosaic-state">${item.done ? 'DONE' : 'TO DO'}</span></article>`).join('');
 	const content = view === 'room'
 		? `<main class="mosaic-main"><p class="eyebrow">ROOM COLLECTION · 4 LISTS</p><h2>Birch House shelves</h2><div class="mosaic-room-grid">${LISTS.map((entry) => roomListCard(entry)).join('')}</div>${roomAddButton()}</main>`
-		: `<main class="mosaic-main"><div class="mosaic-list-head"><div><p class="eyebrow">ITEM COLLECTION</p><h2>${esc(list.name)}</h2></div><span>${list.items.length} cards</span></div><div class="mosaic-grid">${cards}</div>${addItemForm(list)}</main>`;
+		: `<main class="mosaic-main"><div class="mosaic-list-head"><div><p class="eyebrow">ITEM COLLECTION</p><h2>${esc(list.name)}</h2></div><span>${list.items.length} cards</span></div><div class="mosaic-grid">${cards}</div>${referenceAddForm(list)}</main>`;
 	return `<article class="prototype composition card-mosaic skin-card-mosaic" data-draft-id="${draft.id}" data-freedom="${draft.level}" data-view="${view}" data-mode="${routeState().mode}"><header class="mosaic-header"><span class="mosaic-emblem" aria-hidden="true">▦</span><span>THE HOUSE EDIT</span><span>BIRCH HOUSE</span></header>${content}</article>`;
 }
 function fieldNotes(draft, view, list) {
@@ -332,7 +363,7 @@ function cardMarkup(draft) {
 	const swatches = draft.level === 1 || draft.id === 'reference'
 		? `<span class="mini-swatch swatch-bg"></span><span class="mini-swatch swatch-surface"></span><span class="mini-swatch swatch-text"></span><span class="mini-swatch swatch-accent"></span>`
 		: `<span class="mini-mark ${draft.id}"></span><span class="mini-line"></span><span class="mini-dot"></span>`;
-	return `<article class="draft-card draft-${draft.id}" data-card-id="${draft.id}"><div class="draft-card-art" data-draft="${draft.id}" data-mode="light"><div class="mini-identity">${esc(draft.style)}</div><div class="mini-art-inner">${swatches}<span class="mini-art-lines"><i></i><i></i><i></i></span></div></div><div class="draft-card-copy"><p class="card-kicker">${draft.level ? `LEVEL ${draft.level} · ${esc(draft.style)}` : 'REFERENCE · NOT COUNTED'}</p><h3>${esc(draft.name)}</h3><p class="draft-concept">${esc(draft.concept)}</p><p class="seam-note"><b>Seam:</b> ${esc(draft.seam)}</p><div class="draft-card-actions"><label class="compare-label"><input type="checkbox" data-action="select-draft" value="${draft.id}" ${selectedDrafts.has(draft.id) ? 'checked' : ''} ${draft.level === 0 ? 'disabled' : ''}><span>${draft.level === 0 ? 'Reference only' : 'Compare'}</span></label><button type="button" class="text-button" data-action="open-draft" data-draft-id="${draft.id}">Open preview <span aria-hidden="true">↗</span></button></div></div></article>`;
+	return `<article class="draft-card draft-${draft.id}" data-card-id="${draft.id}"><div class="draft-card-art" data-draft="${draft.id}" data-mode="light"><div class="mini-identity">${esc(draft.style)}</div><div class="mini-art-inner">${swatches}<span class="mini-art-lines"><i></i><i></i><i></i></span></div></div><div class="draft-card-copy"><p class="card-kicker">${draft.level ? `LEVEL ${draft.level} · ${esc(draft.style)}` : 'REFERENCE · NOT COUNTED'}</p><h3>${esc(draft.name)}</h3><p class="draft-concept">${esc(draft.concept)}</p><p class="seam-note"><b>Seam:</b> ${esc(draft.seam)}</p><div class="draft-card-actions"><label class="compare-label"><input type="checkbox" data-action="select-draft" value="${draft.id}" ${selectedDrafts.has(draft.id) ? 'checked' : ''}><span>Compare</span></label><button type="button" class="text-button" data-action="open-draft" data-draft-id="${draft.id}">Open preview <span aria-hidden="true">↗</span></button></div>${draft.level ? `<button type="button" class="match-current" data-action="match-current" data-draft-id="${draft.id}">Compare with current app</button>` : ''}</div></article>`;
 }
 function galleryMarkup() {
 	return `<section id="drafts" class="gallery-index" aria-labelledby="draft-index-title"><div class="section-heading"><div><p class="eyebrow">THE DIRECTION MATRIX</p><h2 id="draft-index-title">Pick a direction to inspect.</h2></div><p>20 original drafts + one current reference</p></div>${LEVELS.map((level) => `<section class="level-group" aria-labelledby="level-${level.id}"><div class="level-heading"><div><span class="level-number">${String(level.id).padStart(2, '0')}</span><h3 id="level-${level.id}">${esc(level.title)}</h3></div><p>${esc(level.sub)}</p></div><div class="draft-grid">${allDrafts.filter((draft) => draft.level === level.id).map(cardMarkup).join('')}</div></section>`).join('')}<section class="reference-group" aria-labelledby="reference-heading"><div class="level-heading"><div><span class="level-number ref-number">↗</span><h3 id="reference-heading">Current app reference</h3></div><p>Outside the twenty directions; the same representative sample and mock interactions.</p></div><div class="draft-grid reference-grid">${cardMarkup(DRAFTS[0])}</div></section></section>`;
@@ -409,7 +440,11 @@ app.addEventListener('click', (event) => {
 	const button = event.target.closest('[data-action]');
 	if (!button) return;
 	const action = button.dataset.action;
-	if (action === 'open-draft') {
+	if (action === 'match-current') {
+		selectedDrafts = new Set(['reference', button.dataset.draftId]);
+		setRoute({ draft: '', compare: [...selectedDrafts] });
+		document.getElementById('viewer').scrollIntoView({ block: 'start' });
+	} else if (action === 'open-draft') {
 		selectedDrafts.clear();
 		setRoute({ draft: button.dataset.draftId, compare: [] });
 		document.getElementById('viewer').scrollIntoView({ behavior: 'smooth', block: 'start' });

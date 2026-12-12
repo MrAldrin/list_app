@@ -262,6 +262,14 @@ async function testGalleryKeyboardFlow(page, documentURL, report) {
   }
 }
 
+async function twoDaysAgo(page) {
+  return page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 2);
+    return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
+  });
+}
+
 function geometryDifference(reference, candidate) {
   const ref = new Map(reference.map((item) => [item.path, item]));
   const next = new Map(candidate.map((item) => [item.path, item]));
@@ -661,14 +669,16 @@ async function checkSampleContent(root, draft, report, viewport, mode) {
   const bananaCheckbox = banana.locator('input[data-action="check"]');
   let bananaUnchecked = false;
   try { bananaUnchecked = bananasCount === 1 && !(await bananaCheckbox.isChecked()); } catch { bananaUnchecked = false; }
-  const detailsOK = batteriesText.length > 0 && /Nov|Today|Tomorrow|2026/i.test(batteriesText)
+  const date = await twoDaysAgo(root.page());
+  const expectedDate = draft.id === 'terminal' ? date.toUpperCase() : date;
+  const detailsOK = batteriesText.includes(expectedDate)
     && /Qty\s*6|Quantity\s*6|×\s*6/i.test(bananaText)
     && coffeeChecked
     && bananaUnchecked;
   const status = missing.length === 0 && detailsOK ? 'passed' : 'failed';
   record(report, `sample-content-${draft.id}-${mode}-${viewport.name}`, status, {
     missing,
-    dueItemFindable: batteriesText.length > 0 && /Nov|Today|Tomorrow|2026/i.test(batteriesText),
+    dueItemFindable: batteriesText.includes(expectedDate),
     quantityFindable: /Qty\s*6|Quantity\s*6|×\s*6/i.test(bananaText),
     checkedItemStateFindable: coffeeChecked,
     uncheckedItem: bananaUnchecked,
@@ -784,6 +794,13 @@ async function runMatrix(browser, browserTypeName, documentURL, evidenceDir, rep
   await page.goto(documentURL.href, { waitUntil: 'domcontentloaded' });
   await checkOverview(page, documentURL, report);
   await testGalleryKeyboardFlow(page, documentURL, report);
+  await page.goto(documentURL.href);
+  await page.locator('[data-action="match-current"][data-draft-id="market"]').click();
+  const pair = page.locator('#viewer .prototype');
+  const ids = await pair.evaluateAll(nodes => nodes.map(node => node.dataset.draftId));
+  const docks = await pair.locator('.ref-controls:has(.ref-due-control + .ref-add-form + .ref-options)').count();
+  const oldControls = await pair.locator('.ref-list-header :is(.ref-due-control, .ref-options)').count();
+  record(report, `current-comparison-${browserTypeName}`, ids.join(',') === 'reference,market' && docks === 2 && !oldControls ? 'passed' : 'failed', { ids, docks, oldControls });
 
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -887,7 +904,7 @@ async function runMatrix(browser, browserTypeName, documentURL, evidenceDir, rep
     await openPreview(page, documentURL, draft, mode, 'list', VIEWPORTS[0]);
     if (draft.id === 'today-ledger') {
       const headings = await page.locator(`${previewSelector(draft.id)} .timeline-group h3`).allTextContents();
-      record(report, `date-order-${browserTypeName}-${mode}`, /Nov 4/.test(headings[0] || '') && headings.at(-1) === 'No date' ? 'passed' : 'failed', { headings });
+      record(report, `date-order-${browserTypeName}-${mode}`, headings[0]?.includes(await twoDaysAgo(page)) && headings.at(-1) === 'No date' ? 'passed' : 'failed', { headings });
     }
     for (const list of secondaryLists) {
       await page.getByRole('combobox', { name: 'Choose a sample list', exact: true }).selectOption(list.id);
