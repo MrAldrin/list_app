@@ -134,8 +134,9 @@ checked items, run in the browser so they work offline.
   toasts show above the bottom bar, clear of suggestions and the phone keyboard.
   When space is short, only the newest toasts that fit show.
 - On a list, the bottom bar holds the due bell (left, rarely used), the
-  Add or Search pill (centre) and Options (right). These controls look the
-  same whether or not you type, so Options needs one tap even while typing.
+  Add or Search pill (centre) and Options (right). The pill keeps its round
+  shape while you type. While the phone keyboard is open, the bell and Options
+  hide; on a laptop they stay.
 - The bottom bar has two looks. While no field in it has focus, its controls
   float over the list just above the home bar; their round ends clear the
   rounded screen corners. While typing, they sit on a full-width strip on the

@@ -229,12 +229,6 @@
 		box-shadow: var(--shadow);
 	}
 
-	/* Keyboard focus rings the whole pill, not the field inside it. */
-	form:has(input:focus-visible) {
-		outline: 3px solid var(--focus);
-		outline-offset: 2px;
-	}
-
 	.search-icon {
 		display: block;
 		color: var(--text-muted);
@@ -248,6 +242,7 @@
 		background: transparent;
 	}
 
+	/* No focus ring: the caret and the open suggestions show focus. */
 	input:focus-visible {
 		outline: none;
 	}

@@ -476,8 +476,9 @@
 	<p class="hidden-count">No items match all selected tags.</p>
 {/if}
 <!-- The bottom bar, within thumb reach: the due bell (rarely used) on the
-     left, Add or Search in the centre and Options on the right. The bar looks
-     the same while typing; it only rises above the keyboard. -->
+     left, Add or Search in the centre and Options on the right. While the
+     phone keyboard is open, the bell and Options hide and the field takes the
+     width. A laptop has no on-screen keyboard, so they stay there. -->
 <BottomBar>
 	<div class="controls">
 		<div class="side">
@@ -539,6 +540,15 @@
 
 	.field :global(.add) {
 		position: static;
+	}
+
+	/* On the strip above the keyboard: room above and below the pill. */
+	:global(.bottom-bar:not(.compact)) .controls {
+		padding-block: 0.5rem;
+	}
+
+	:global(:root[data-keyboard]) .side {
+		display: none;
 	}
 
 	/* Round side buttons, like the Add pill. */
