@@ -75,6 +75,9 @@
 {#if theme.appearanceOpen}
 	<AppearanceDialog onClose={() => (theme.appearanceOpen = false)} />
 {/if}
+<!-- The top edge of the screen (see the style below). It stays in the
+     layout, so it is the same element on every page. -->
+<div class="top-edge" aria-hidden="true"></div>
 <!-- On pages with a bottom bar, this is the screen that scrolls (see below). -->
 <div class="screen" bind:this={screen}>
 	<!-- NiceGUI has its dark mode button on every page. Pages with a top bar
@@ -121,6 +124,21 @@
 	:global(:root[data-bottom-bar]) .screen:has(:global(.list-top-bar)) {
 		padding-top: calc(var(--touch) + env(safe-area-inset-top));
 		scroll-padding-top: calc(var(--touch) + env(safe-area-inset-top));
+	}
+
+	/* iOS 26 blurs the top of the screen unless a solid, full-width, fixed
+	   element covers the top edge. In the home-screen app iOS looks for it
+	   only until the first tap, then keeps the element it found. Page headers
+	   come and go between pages, so this strip stays in the layout. It has
+	   the page colour, so it does not show. iOS needs it taller than 10px. */
+	.top-edge {
+		position: fixed;
+		top: 0;
+		inset-inline: 0;
+		z-index: 11;
+		height: 11px;
+		background: var(--bg);
+		pointer-events: none;
 	}
 
 	/* Lined up with the right edge of the page column (`.page` in app.css). */

@@ -153,7 +153,9 @@ checked items, run in the browser so they work offline.
   The list title bar stays at the top edge with a solid background, and the
   page itself does not bounce. The home-screen app starts below an opaque
   status bar (status bar style `default`), and the connection pill sits
-  below the top bar: iOS 26 otherwise blurs the top of the screen.
+  below the top bar: iOS 26 otherwise blurs the top of the screen. iOS
+  checks the top edge only until the first tap and keeps what it found, so a
+  solid strip in the page colour stays at the top on every page.
   Options opens its panel below the bar and scrolls it into view.
 - The add field creates a new item, leaves an existing active item unchanged,
   or unchecks an existing completed item, with feedback to the user. Enter adds
