@@ -278,13 +278,15 @@ it.each([
 		flushSync();
 		(target.querySelector('button.name') as HTMLButtonElement).click();
 		flushSync();
-		fill(target.querySelector('textarea')!, 'Keep cold');
+		fill(target.querySelector('textarea.description')!, 'Keep cold');
 		click(target.querySelector('dialog')!, 'Shop');
 		await waitFor(() =>
 			expect(fixture.room.store.item(saved.uid)?.changed_seq).toBe(initialSeq + 1)
 		);
 		flushSync();
-		expect(target.querySelector('textarea')!.value).toBe('Keep cold');
+		expect(target.querySelector<HTMLTextAreaElement>('textarea.description')!.value).toBe(
+			'Keep cold'
+		);
 		submit(target.querySelector('dialog')!);
 		await waitFor(() => expect(fixture.api.sendOp).toHaveBeenCalledTimes(2));
 		expect(fixture.api.sendOp.mock.calls[1][1]).toMatchObject({
@@ -306,7 +308,9 @@ it.each([
 		flushSync();
 		(target.querySelector('button.name') as HTMLButtonElement).click();
 		flushSync();
-		expect(target.querySelector('textarea')!.value).toBe('Keep cold');
+		expect(target.querySelector<HTMLTextAreaElement>('textarea.description')!.value).toBe(
+			'Keep cold'
+		);
 		expect(target.querySelector('dialog button.chip')?.getAttribute('aria-pressed')).toBe('true');
 		expect(fresh.api.sendOp).not.toHaveBeenCalled();
 	} finally {
@@ -782,7 +786,7 @@ it.each([
 		flushSync();
 		(target.querySelector('button.name') as HTMLButtonElement).click();
 		flushSync();
-		const notes = target.querySelector('textarea')!;
+		const notes = target.querySelector<HTMLTextAreaElement>('textarea.description')!;
 		if (editDescription) {
 			notes.value = 'Keep cold';
 			notes.dispatchEvent(new Event('input', { bubbles: true }));
@@ -810,7 +814,9 @@ it.each([
 		expect(saved.tags).toEqual(editTag ? ['Shop'] : []);
 		(target.querySelector('button.name') as HTMLButtonElement).click();
 		flushSync();
-		expect(target.querySelector('textarea')!.value).toBe(saved.description);
+		expect(target.querySelector<HTMLTextAreaElement>('textarea.description')!.value).toBe(
+			saved.description
+		);
 		expect(target.querySelector('dialog button.chip')?.getAttribute('aria-pressed')).toBe(
 			String(editTag)
 		);

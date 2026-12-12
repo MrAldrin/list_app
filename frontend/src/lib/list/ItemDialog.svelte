@@ -90,9 +90,10 @@
 	submitLabel="Save"
 	submitDisabled={!canEdit || !validDue}
 	focusBox
+	roomy
 	onSubmit={() =>
 		onSave({
-			name,
+			name: name.replace(/[\r\n]+/g, ' '),
 			description,
 			quantity,
 			date: date || null,
@@ -103,16 +104,26 @@
 	{onClose}
 >
 	<label for={nameId}>Item Name</label>
-	<input
+	<textarea
+		class="name"
 		id={nameId}
 		bind:value={name}
 		maxlength={MAX_NAME_LENGTH}
 		autocomplete="off"
 		enterkeyhint="done"
-	/>
+		rows="2"
+		onkeydown={(event) => {
+			if (event.key !== 'Enter' || event.isComposing) return;
+			event.preventDefault();
+			event.currentTarget.form?.requestSubmit();
+		}}></textarea>
 	<label for={descriptionId}>Description / Notes</label>
-	<textarea id={descriptionId} bind:value={description} maxlength={MAX_DESCRIPTION_LENGTH} rows="3"
-	></textarea>
+	<textarea
+		class="description"
+		id={descriptionId}
+		bind:value={description}
+		maxlength={MAX_DESCRIPTION_LENGTH}
+		rows="8"></textarea>
 	<div class="quantity">
 		<span id="{nameId}-quantity">Quantity</span>
 		<div class="stepper" role="group" aria-labelledby="{nameId}-quantity">
@@ -263,6 +274,14 @@
 {/if}
 
 <style>
+	.name {
+		resize: none;
+	}
+
+	.description {
+		height: clamp(7rem, calc(var(--keyboard-view-height, 100dvh) * 0.28), 15rem);
+	}
+
 	.quantity {
 		display: flex;
 		align-items: center;

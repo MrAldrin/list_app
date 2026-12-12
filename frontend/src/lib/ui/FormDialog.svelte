@@ -14,6 +14,7 @@
 		danger = false,
 		submitDisabled = false,
 		focusBox = false,
+		roomy = false,
 		onSubmit,
 		onClose,
 		leading,
@@ -27,6 +28,8 @@
 		submitDisabled?: boolean;
 		/** Focus the dialog, not its first field (see Dialog). */
 		focusBox?: boolean;
+		/** Give a long form more room (see Dialog). */
+		roomy?: boolean;
 		onSubmit: () => Promise<void>;
 		onClose: () => void;
 		/** Optional buttons at the start of the actions row, such as Delete. */
@@ -49,7 +52,7 @@
 	}
 </script>
 
-<Dialog {title} {onClose} {focusBox}>
+<Dialog {title} {onClose} {focusBox} {roomy}>
 	<form class:with-leading={leading} onsubmit={submit} novalidate>
 		{@render children()}
 		<div class="actions">

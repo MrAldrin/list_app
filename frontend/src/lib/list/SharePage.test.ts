@@ -241,7 +241,7 @@ it.each(['item edit', 'tag'] as const)(
 			if (kind === 'item edit') {
 				(target.querySelector('button.name') as HTMLButtonElement).click();
 				flushSync();
-				fill(target.querySelector('dialog input')!, 'forbidden edit');
+				fill(target.querySelector('dialog textarea.name')!, 'forbidden edit');
 			} else {
 				click(target, 'Options');
 				click(target, 'Tags');

@@ -22,6 +22,38 @@ from svelte_app import (
 from item_names import item_name_key
 
 
+def test_edit_item_gives_name_and_notes_room_on_a_phone(
+    svelte_server, open_session
+) -> None:
+    page = open_session("phone", **PHONE)
+    api_sign_in(page, svelte_server)
+    long_name = "Organic rolled oats from the shop next to the train station"
+    url = api_seed(page, svelte_server, {"Groceries": [long_name]})["Groceries"]
+    open_list(page, url, "Groceries")
+    page.get_by_role("button", name=long_name, exact=True).click()
+
+    dialog = page.get_by_role("dialog", name="Edit Item")
+    name = dialog.get_by_role("textbox", name="Item Name")
+    notes = dialog.get_by_role("textbox", name="Description / Notes")
+    expect(name).to_have_value(long_name)
+    expect(name).to_have_attribute("rows", "2")
+    assert name.evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert name.evaluate("el => el.scrollHeight <= el.clientHeight")
+    box = dialog.bounding_box()
+    assert box is not None and box["x"] <= 8
+    assert notes.evaluate("el => el.clientHeight >= 200")
+    expect(dialog.get_by_role("button", name="Save")).to_be_in_viewport(ratio=1)
+
+    # Notes still accept line breaks; Enter in the name still saves the form.
+    notes.fill("First line")
+    notes.press("Enter")
+    notes.press_sequentially("Second line")
+    name.press("Enter")
+    expect(dialog).not_to_be_visible()
+    page.get_by_role("button", name=f"{long_name} (has notes)", exact=True).click()
+    expect(notes).to_have_value("First line\nSecond line")
+
+
 @pytest.mark.all_engines
 @pytest.mark.tier_core
 def test_suggestion_keyboard_tab_and_touch_selection(svelte_server, open_session):

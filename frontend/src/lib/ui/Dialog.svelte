@@ -15,12 +15,15 @@
 		title,
 		onClose,
 		focusBox = false,
+		roomy = false,
 		children
 	}: {
 		title: string;
 		onClose: () => void;
 		/** Focus the dialog, not its first field, so a phone keyboard stays closed. */
 		focusBox?: boolean;
+		/** Give a long form more of the visible screen, including while typing. */
+		roomy?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -80,6 +83,7 @@
 <!-- Escape raises `cancel`; handle it before the browser queues `close`. -->
 <dialog
 	bind:this={dialog}
+	class:roomy
 	aria-labelledby={titleId}
 	tabindex={focusBox ? -1 : undefined}
 	oncancel={closeOnCancel}
@@ -107,6 +111,18 @@
 		background: var(--surface);
 		color: var(--text);
 		box-shadow: var(--shadow);
+	}
+
+	dialog.roomy {
+		inset-block-start: calc(var(--keyboard-top, 0px) + env(safe-area-inset-top));
+		inset-block-end: max(var(--keyboard, 0px), env(safe-area-inset-bottom));
+		width: calc(100% - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+		max-width: 24rem;
+		max-height: calc(
+			100% - 1rem - var(--keyboard-top, 0px) - env(safe-area-inset-top) -
+				max(var(--keyboard, 0px), env(safe-area-inset-bottom))
+		);
+		padding: 0.75rem;
 	}
 
 	dialog:focus {
