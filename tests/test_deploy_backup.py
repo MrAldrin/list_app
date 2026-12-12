@@ -276,6 +276,25 @@ def test_no_push_without_yes(tmp_path):
     assert len(list((tmp_path / "backups").glob("*.db"))) == 1
 
 
+def test_yes_flag_answers_both_questions(tmp_path, capsys):
+    fake = FakeRailwayAndJj(tmp_path)
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    for day in ("20260101", "20260102"):
+        (backups / f"list-manual-{day}T000000Z-00000000.db").write_bytes(b"")
+
+    # No answers are given: asking would raise StopIteration.
+    assert run_main(tmp_path, fake, ["--rev", "feature", "--yes"]) == 0
+
+    assert fake.calls[-1] == ["jj", "git", "push", "-b", "main"]
+    # The new backup and the newest old one stay.
+    assert not (backups / "list-manual-20260101T000000Z-00000000.db").exists()
+    assert len(list(backups.glob("*.db"))) == 2
+    output = capsys.readouterr().out
+    assert "Delete these? [y/N] y" in output
+    assert "Move main to feature and push? [y/N] y" in output
+
+
 def test_failed_verification_stops_before_push(tmp_path):
     fake = FakeRailwayAndJj(tmp_path)
     fake.remote_output = fake.remote_output.replace('"sha256": "', '"sha256": "0')

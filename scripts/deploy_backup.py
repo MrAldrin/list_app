@@ -2,11 +2,11 @@
 
 Usage:
     uv run python scripts/deploy_backup.py --backup-only
-    uv run python scripts/deploy_backup.py --rev <revision> [--browser]
+    uv run python scripts/deploy_backup.py --rev <revision> [--browser] [--yes]
     uv run python scripts/deploy_backup.py --rev <revision> --skip-checks
 
 With --rev, the checks run first. The push only happens after a verified
-local backup and a typed "y".
+local backup and a typed "y". --yes answers "y" to every question.
 Procedure and reasoning: docs/deployment.md#backup-before-deploying.
 """
 
@@ -282,6 +282,12 @@ def ask_user(prompt: str) -> str:
         return ""
 
 
+def answer_yes(prompt: str) -> str:
+    """Answer "y" without asking, and show the answer as if typed (--yes)."""
+    print(f"{prompt}y")
+    return "y"
+
+
 def offer_cleanup(backup_dir: Path, ask: Callable[[str], str]) -> None:
     old = older_backups(backup_dir)
     if not old:
@@ -362,7 +368,14 @@ def main(
     parser.add_argument(
         "--browser", action="store_true", help="also run the browser test suite"
     )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help='answer "y" to the questions: delete old backups, push',
+    )
     args = parser.parse_args(argv)
+    if args.yes:
+        ask = answer_yes
     if args.browser and not args.rev:
         parser.error("--browser only applies with --rev")
 

@@ -227,6 +227,7 @@ environment:
 ```bash
 uv run python scripts/deploy_backup.py --rev <revision>   # checks, backup, push
 uv run python scripts/deploy_backup.py --rev <revision> --browser  # also browser tests
+uv run python scripts/deploy_backup.py --rev <revision> --yes  # answer "y" to both questions
 uv run python scripts/deploy_backup.py --backup-only      # backup, never push
 ```
 
@@ -247,6 +248,7 @@ uv run python scripts/deploy_backup.py --backup-only      # backup, never push
    checksum and integrity. Nothing is left in the container.
 6. It offers to delete local copies beyond the two newest.
 7. It shows the changes that will go live and pushes only after you type `y`.
+   `--yes` answers `y` to this question and the one in step 6.
 
 Any failure stops the script before the push. A copy that fails the local
 checks is kept as `*.db.unverified` for inspection.
