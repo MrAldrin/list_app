@@ -20,28 +20,37 @@
 	} = $props();
 </script>
 
-<header class="bar">
-	{#if roomHref}
-		<BackLink href={roomHref} label="Back to room" icon />
-	{:else}
-		<Brand />
-	{/if}
-	<h1 title={name}>{name}</h1>
-	<div class="end">
-		{@render menu?.()}
+<header class="bar list-top-bar">
+	<div class="inner">
+		{#if roomHref}
+			<BackLink href={roomHref} label="Back to room" icon />
+		{:else}
+			<Brand />
+		{/if}
+		<h1 title={name}>{name}</h1>
+		<div class="end">
+			{@render menu?.()}
+		</div>
 	</div>
 </header>
 
 <style>
-	/* `sticky` keeps the bar at the top of the screen once the page scrolls
-	   past it. It must be a direct child of the page to stay stuck the whole
-	   way down. */
+	/* Stay outside the scrolling content, like the bottom bar. The layout
+	   reserves space below this bar for notices and list rows. */
 	.bar {
-		position: sticky;
-		top: env(safe-area-inset-top);
+		position: fixed;
+		top: var(--keyboard-top, 0px);
+		inset-inline: 0;
 		z-index: 10;
-		height: var(--touch);
+		padding: env(safe-area-inset-top) calc(1rem + env(safe-area-inset-right)) 0
+			calc(1rem + env(safe-area-inset-left));
 		background: var(--bg);
+	}
+
+	.inner {
+		max-width: 30rem;
+		height: var(--touch);
+		margin-inline: auto;
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;

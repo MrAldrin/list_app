@@ -149,8 +149,8 @@ checked items, run in the browser so they work offline.
   The bar drops its home-bar gap while the keyboard is open. Trade-off: the
   document does not scroll there, so browser pull-to-refresh and Safari's
   toolbar collapse do not happen on these pages.
-  Back, the title, and the ⋮ menus stay in the top bar. Options opens its
-  panel at the top of the list and scrolls it into view.
+  The list title bar stays at the top edge with a solid background. Options
+  opens its panel below the bar and scrolls it into view.
 - The add field creates a new item, leaves an existing active item unchanged,
   or unchecks an existing completed item, with feedback to the user. Enter adds
   the typed text unless an arrow key highlights a suggestion; clicking or tapping

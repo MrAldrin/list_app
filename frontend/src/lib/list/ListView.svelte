@@ -397,7 +397,7 @@
 	/>
 {/if}
 {#if optionsOpen}
-	<div class="options-anchor" bind:this={optionsPanel}></div>
+	<div bind:this={optionsPanel}></div>
 	<ListOptions
 		bind:showQuantities={() => showQuantities, setShowQuantities}
 		sort={itemSort}
@@ -562,11 +562,6 @@
 		border-color: var(--primary);
 		background: var(--primary);
 		color: var(--primary-text);
-	}
-
-	/* Options open above the list; keep them clear of the sticky top bar. */
-	.options-anchor {
-		scroll-margin-top: calc(var(--touch) + env(safe-area-inset-top));
 	}
 
 	.items {

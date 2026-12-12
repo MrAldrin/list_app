@@ -134,11 +134,20 @@ def test_controls_clear_simulated_screen_cutouts(svelte_server, open_session) ->
     assert_clear(field)
     assert_clear(page.get_by_role("button", name="Add", exact=True))
     field.blur()
-    # The list page scrolls inside the screen box, not the document.
+    # The list scrolls, but the opaque header starts at the screen edge
+    # and stays there. Only its controls sit below the simulated cutout.
     screen = page.locator(".screen")
-    screen.evaluate("el => el.scrollTo(0, el.scrollHeight)")
-    assert screen.evaluate("el => el.scrollTop") > 0
-    assert_clear(page.locator("header.bar"))
+    header = page.locator("header.bar")
+    title = header.get_by_role("heading", name="Groceries")
+    for at_bottom in (False, True, False):
+        scroll_top = screen.evaluate(
+            "(el, end) => { el.scrollTop = end ? el.scrollHeight : 0; return el.scrollTop; }",
+            at_bottom,
+        )
+        assert (scroll_top > 0) == at_bottom
+        assert box_of(header)["y"] == 0
+        assert_clear(title)
+        expect(header).to_have_css("backdrop-filter", "none")
     assert box_of(page.locator(".connection"))["y"] >= top
     list_menu = page.get_by_role("button", name="List menu")
     list_menu.click()

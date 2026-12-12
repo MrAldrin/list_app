@@ -107,6 +107,13 @@
 		padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 	}
 
+	/* The fixed list bar sits above both page notices and list rows. Keep
+	   scrolled targets, such as Options, clear of the bar as well. */
+	:global(:root[data-bottom-bar]) .screen:has(:global(.list-top-bar)) {
+		padding-top: calc(var(--touch) + env(safe-area-inset-top));
+		scroll-padding-top: calc(var(--touch) + env(safe-area-inset-top));
+	}
+
 	/* Lined up with the right edge of the page column (`.page` in app.css). */
 	.theme-corner {
 		display: flex;
