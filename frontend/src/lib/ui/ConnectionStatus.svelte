@@ -41,10 +41,11 @@
 <style>
 	.connection {
 		position: fixed;
-		/* In the gap above the top bar (the page's 1rem padding), so the pill
-		   stays off the bar's buttons and title text. */
+		/* Just below the list's top bar, never at the top edge: iOS 26 skips
+		   its top blur only when a full-width bar is the first thing at the
+		   top centre, and a pill there would block that. */
 		/* iOS can move the visible area down while the keyboard is open. */
-		top: calc(var(--keyboard-top, 0px) + 0.1rem + env(safe-area-inset-top));
+		top: calc(var(--keyboard-top, 0px) + env(safe-area-inset-top) + var(--touch) + 0.25rem);
 		left: 50%;
 		transform: translateX(-50%);
 		/* Above the sticky top bar and the bottom bar (z-index 10). */

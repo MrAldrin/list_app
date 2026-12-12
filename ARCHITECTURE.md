@@ -152,7 +152,9 @@ checked items, run in the browser so they work offline.
   toolbar collapse do not happen on these pages.
   The list title bar stays at the top edge with a solid background. The list
   scrolls in a box that starts below the bar, and the page itself does not
-  bounce: on iOS 26 either one makes the system blur the top of the screen.
+  bounce. The home-screen app starts below an opaque status bar (status bar
+  style `default`), and the connection pill sits below the top bar: iOS 26
+  otherwise blurs the top of the screen.
   Options opens its panel below the bar and scrolls it into view.
 - The add field creates a new item, leaves an existing active item unchanged,
   or unchecks an existing completed item, with feedback to the user. Enter adds
