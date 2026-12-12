@@ -293,11 +293,35 @@ def test_bar_is_a_compact_pill_until_the_field_has_focus(
     # The + keeps the full touch size inside the pill.
     assert box_of(add)["width"] >= 44 and box_of(add)["height"] >= 44
 
+    # Desktop engines do not show a phone keyboard. Check the focus request
+    # on a real tap, not just the position after a simulated viewport change.
+    field.evaluate("""input => {
+        const focus = input.focus.bind(input);
+        window.focusRequests = [];
+        input.focus = options => {
+            window.focusRequests.push(options?.preventScroll);
+            focus(options);
+        };
+    }""")
+    field.tap()
+    expect(field).to_be_focused()
+    assert page.evaluate("focusRequests") == [True]
+    page.keyboard.type("bread")
+    field.blur()
+    # Returning to a draft must leave native caret placement alone.
+    field.tap()
+    expect(field).to_be_focused()
+    expect(field).to_have_value("bread")
+    assert page.evaluate("focusRequests") == [True]
+    field.fill("")
+    field.blur()
+
     # + with a blank field opens the field instead of adding nothing.
     # (Playwright's WebKit sends no click for a tap on a button that keeps
     # the focus, the old Add button included; a mouse click checks the logic.)
     add.click()
     expect(field).to_be_focused()
+    assert page.evaluate("focusRequests") == [True, True]
     expect(bar).not_to_have_class(re.compile(r"\bcompact\b"))
     page.keyboard.type("eggs")
     add.click()

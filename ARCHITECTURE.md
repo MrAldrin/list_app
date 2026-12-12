@@ -140,8 +140,9 @@ checked items, run in the browser so they work offline.
   it does not act on what was tapped. Toasts still take taps.
 - Pages with a bottom bar scroll inside a screen box, not the whole document.
   While the phone keyboard is open, the box covers only the part of the screen
-  that stays visible. iOS moves that part down when a field gets focus; the box
-  follows, so the top bar and the top of the list stay in view while adding.
+  that stays visible. When you tap the empty Add or Search field or press +,
+  the app asks the browser to focus without scrolling. If iOS still moves the
+  visible area, the box follows to keep the header and list in view.
   The bar drops its home-bar gap while the keyboard is open. Trade-off: the
   document does not scroll there, so browser pull-to-refresh and Safari's
   toolbar collapse do not happen on these pages.

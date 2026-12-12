@@ -84,6 +84,15 @@
 		activeName = null;
 	}
 
+	// A tap sends mousedown after touchend. Focus before the browser can
+	// pan the page to reveal the field: the bottom bar already lifts it.
+	// Leave caret placement and text selection to the browser.
+	function focusWithoutPan(event: MouseEvent) {
+		if (event.button !== 0 || !input || input.value || document.activeElement === input) return;
+		event.preventDefault();
+		input.focus({ preventScroll: true });
+	}
+
 	function typed() {
 		activeName = null;
 		closed = false;
@@ -108,7 +117,7 @@
 	async function add(raw: string) {
 		const name = normalizeItemName(raw);
 		if (!name) {
-			input?.focus();
+			input?.focus({ preventScroll: true });
 			return;
 		}
 		if (!canEdit) {
@@ -117,7 +126,7 @@
 		}
 		const sent = text;
 		activeName = null;
-		input?.focus();
+		input?.focus({ preventScroll: true });
 		const clear = await onAdd(name);
 		// Clear only if nothing new was typed while waiting for the server.
 		if (clear && text === sent) text = '';
@@ -136,6 +145,7 @@
 			bind:this={input}
 			bind:value={text}
 			maxlength={MAX_NAME_LENGTH}
+			onmousedown={focusWithoutPan}
 			oninput={typed}
 			onkeydown={keydown}
 			onfocus={() => (focused = true)}
