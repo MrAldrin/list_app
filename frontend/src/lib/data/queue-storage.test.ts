@@ -3,41 +3,13 @@ import { IDBFactory } from 'fake-indexeddb';
 import { newStoredEntry, type StoredEntry } from './queue-entries';
 import { createQueueStorage, MemoryQueueStorage } from './queue-storage';
 import type { SessionLockManager } from './session-transition';
-import { applied, deferred, settle, type Deferred } from './test-helpers';
+import { applied, deferred, settle, fakeSender, fakeHost } from './test-helpers';
 import { withQueueLock, WriteQueue, type QueueHost } from './write-queue';
-import type { Op, OpResponse, SentOp } from './types';
+import type { Op } from './types';
 
 const NOW = new Date('2026-10-16T12:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const op = (listUid: string): Op => ({ type: 'list.delete', list_uid: listUid });
-
-/** A fake server: each `sendOp` waits until the test answers it. */
-function fakeSender() {
-	const calls: { op: SentOp; answer: Deferred<OpResponse> }[] = [];
-	return {
-		calls,
-		sendOp: vi.fn((_slug: string, sent: SentOp) => {
-			const answer = deferred<OpResponse>();
-			calls.push({ op: sent, answer });
-			return answer.promise;
-		})
-	};
-}
-
-function fakeHost(): QueueHost {
-	return {
-		opQueued: vi.fn(),
-		opSending: vi.fn(),
-		opSettled: vi.fn(),
-		opFailed: vi.fn(),
-		opUnanswered: vi.fn(),
-		authRequired: vi.fn(),
-		opLoaded: vi.fn(),
-		opDiscarded: vi.fn(),
-		opsRewritten: vi.fn(),
-		knownSeq: vi.fn(() => undefined)
-	};
-}
 
 /** IndexedDB works through timers, so these tests wait for a condition. */
 async function until(check: () => boolean | Promise<boolean>, label: string): Promise<void> {

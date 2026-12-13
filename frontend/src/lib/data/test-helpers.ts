@@ -2,6 +2,7 @@
 
 import { vi } from 'vitest';
 import type { EventSourceLike } from './events';
+import type { QueueHost } from './write-queue';
 import type { RoomApi } from './index';
 import type { Feed, Item, List, OpResponse, Room, SentOp } from './types';
 
@@ -197,6 +198,34 @@ export function memoryStorage(initial: Record<string, string> = {}): Storage {
 			return data.size;
 		}
 	};
+}
+
+/** A fake server: each `sendOp` call waits until the test answers it. */
+export function fakeSender() {
+	const calls: { op: SentOp; answer: Deferred<OpResponse> }[] = [];
+	return {
+		calls,
+		sendOp: vi.fn((_slug: string, sent: SentOp) => {
+			const answer = deferred<OpResponse>();
+			calls.push({ op: sent, answer });
+			return answer.promise;
+		})
+	};
+}
+
+export function fakeHost() {
+	return {
+		opQueued: vi.fn(),
+		opSending: vi.fn(),
+		opSettled: vi.fn(),
+		opFailed: vi.fn(),
+		opUnanswered: vi.fn(),
+		authRequired: vi.fn(),
+		opLoaded: vi.fn(),
+		opDiscarded: vi.fn(),
+		opsRewritten: vi.fn(),
+		knownSeq: vi.fn(() => undefined)
+	} satisfies QueueHost;
 }
 
 /**

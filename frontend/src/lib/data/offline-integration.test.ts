@@ -1761,7 +1761,7 @@ describe('offline editing (6.2d)', () => {
 		storage.close();
 	});
 
-	it('queues a locally duplicate-looking Unicode add until the server accepts it', async () => {
+	async function queueOfflineUnicodeAdd() {
 		const storage = snapshots();
 		const queue = new MemoryQueueStorage();
 		const existing = makeItem(list.uid, { uid: 'old-cyrillic', name: '\u1c89' });
@@ -1793,11 +1793,17 @@ describe('offline editing (6.2d)', () => {
 		expect(result).toMatchObject({ ok: true, pending: true });
 		await waitFor(async () => expect(await queue.read()).toHaveLength(1));
 		const [stored] = await queue.read();
-		expect(stored.op).toMatchObject({ type: 'item.add', name });
 		const clientSeesDuplicate = '\u1c89'.toLowerCase() === name.toLowerCase();
 		expect(offline.store.itemsOf(list.uid).map((row) => row.name)).toEqual(
 			clientSeesDuplicate ? ['\u1c89'] : ['\u1c89', name]
 		);
+		return { storage, queue, existing, initialFeed, connectivity, api, offline, name, stored };
+	}
+
+	it('queues a locally duplicate-looking Unicode add until the server accepts it', async () => {
+		const { storage, queue, existing, connectivity, api, offline, name, stored } =
+			await queueOfflineUnicodeAdd();
+		expect(stored.op).toMatchObject({ type: 'item.add', name });
 
 		const added = makeItem(list.uid, { uid: 'new-cyrillic', name, changed_seq: 6 });
 		const sent: SentOp[] = [];
@@ -1831,41 +1837,8 @@ describe('offline editing (6.2d)', () => {
 	});
 
 	it('removes an optimistic Unicode add when the server rejects it', async () => {
-		const storage = snapshots();
-		const queue = new MemoryQueueStorage();
-		const existing = makeItem(list.uid, { uid: 'old-cyrillic', name: '\u1c89' });
-		const initialFeed = makeFeed({ seq: 5, full: true, lists: [list], items: [existing] });
-		const online = handle(
-			fakeApi(async () => initialFeed),
-			storage
-		);
-		await waitFor(() => expect(online.store.canWrite).toBe(true));
-		await waitFor(async () =>
-			expect((await storage.read({ kind: 'room', slug: ROOM.slug })).ok).toBe(true)
-		);
-		online.release();
-
-		const connectivity = fakeConnectivity();
-		const api = fakeApi();
-		api.whoAmI.mockRejectedValue(new NetworkError());
-		api.changes.mockRejectedValue(new NetworkError());
-		const offline = handle(api, storage, {
-			hydrateSavedView: true,
-			connectivity: connectivity.target,
-			queueStorage: queue
-		});
-		await waitFor(() => expect(api.whoAmI).toHaveBeenCalledTimes(1));
-		await waitFor(() => expect(offline.store.canEdit).toBe(true));
-
-		const name = '\u1c8a';
-		const result = await offline.addItem(list, name);
-		expect(result).toMatchObject({ ok: true, pending: true });
-		await waitFor(async () => expect(await queue.read()).toHaveLength(1));
-		const [stored] = await queue.read();
-		const clientSeesDuplicate = '\u1c89'.toLowerCase() === name.toLowerCase();
-		expect(offline.store.itemsOf(list.uid).map((row) => row.name)).toEqual(
-			clientSeesDuplicate ? ['\u1c89'] : ['\u1c89', name]
-		);
+		const { storage, queue, existing, initialFeed, connectivity, api, offline, name, stored } =
+			await queueOfflineUnicodeAdd();
 
 		const sent: SentOp[] = [];
 		api.sendOp.mockImplementation(async (_slug, op) => {

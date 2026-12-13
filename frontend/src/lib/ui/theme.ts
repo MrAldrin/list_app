@@ -1,23 +1,9 @@
-// Light or dark mode: the small rules, kept out of Svelte so Vitest can test
-// them. The choice is per browser, never shared with the room, as NiceGUI's
-// "Toggle dark mode" button.
+import { browserStorage } from '#lib/ui/browser-storage.ts';
 
 export type Theme = 'light' | 'dark';
 
-/**
- * The localStorage key NiceGUI uses (`listapp_theme`). Both UIs run on the
- * same site, so a choice made in one is also the other's.
- */
+/** Keep the original key so existing browsers retain their choice. */
 export const THEME_KEY = 'listapp_theme';
-
-/** The browser's localStorage, or null where it is blocked (private mode, tests). */
-function browserStorage(): Storage | null {
-	try {
-		return globalThis.localStorage ?? null;
-	} catch {
-		return null;
-	}
-}
 
 /** The saved choice, or null when nothing (or something unknown) is saved. */
 export function savedTheme(storage = browserStorage()): Theme | null {

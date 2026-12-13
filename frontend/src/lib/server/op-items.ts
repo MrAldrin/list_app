@@ -24,11 +24,11 @@ type ItemOp = Exclude<Extract<Operation, { type: `item.${string}` }>, { type: 'i
 function reopen(row: ItemRow) {
 	return Effect.gen(function* () {
 		const sql = yield* SqliteClient.SqliteClient;
-		const c = cycle(row.date);
-		yield* sql`UPDATE items SET done=0,completed_at=NULL,add_count=add_count+1,added_at=${new Date().toISOString()},due_cycle=${c.id},due_cycle_started_at=${c.start} WHERE id=${row.id}`;
+		const dueCycle = cycle(row.date);
+		yield* sql`UPDATE items SET done=0,completed_at=NULL,add_count=add_count+1,added_at=${new Date().toISOString()},due_cycle=${dueCycle.id},due_cycle_started_at=${dueCycle.start} WHERE id=${row.id}`;
 	});
 }
-function changed(uid: string) {
+function itemChangeSequence(uid: string) {
 	return Effect.gen(function* () {
 		const sql = yield* SqliteClient.SqliteClient;
 		const [row] = yield* sql<{
@@ -40,10 +40,10 @@ function changed(uid: string) {
 export function applyItem(op: ItemOp, target?: ListRow) {
 	return Effect.gen(function* () {
 		const sql = yield* SqliteClient.SqliteClient;
-		const uid = 'uid' in op ? yield* freshUid(op.uid) : undefined;
+		const requestedUid = 'uid' in op ? yield* freshUid(op.uid) : undefined;
 		if (!target) return yield* unavailableList();
 		if (op.type === 'item.add' || op.type === 'item.restore') {
-			const id = uid ?? crypto.randomUUID();
+			const itemUid = requestedUid ?? crypto.randomUUID();
 			const name = yield* textField(op.name, 'Name');
 			const key = itemNameKey(name);
 			const [match] =
@@ -64,7 +64,7 @@ export function applyItem(op: ItemOp, target?: ListRow) {
 				return {
 					item_uid: match.uid,
 					outcome: 'restored' as const,
-					...(yield* changed(match.uid))
+					...(yield* itemChangeSequence(match.uid))
 				};
 			}
 			const [count] = yield* sql<{
@@ -76,22 +76,27 @@ export function applyItem(op: ItemOp, target?: ListRow) {
 					message: 'A list can have at most 1000 items'
 				});
 			if (op.type === 'item.add') {
-				yield* sql`INSERT INTO items(name,name_key,done,list_id,uid,added_at) VALUES (${name},${key},0,${target.id},${id},${new Date().toISOString()})`;
-				return { item_uid: id, outcome: 'added' as const, ...(yield* changed(id)) };
+				yield* sql`INSERT INTO items(name,name_key,done,list_id,uid,added_at) VALUES (${name},${key},0,${target.id},${itemUid},${new Date().toISOString()})`;
+				return {
+					item_uid: itemUid,
+					outcome: 'added' as const,
+					...(yield* itemChangeSequence(itemUid))
+				};
 			}
 			const due = yield* mergeDue(undated, op);
-			const at = yield* resolveDue(due);
-			const c = cycle(due.date);
-			const desc = yield* textField(op.description, 'Description', false);
-			yield* sql`INSERT INTO items(name,name_key,done,list_id,active_tags,description,quantity,completed_at,uid,date,due_time,due_timezone,due_at,due_cycle,due_cycle_started_at,add_count,added_at) VALUES (${name},${key},${Number(op.done)},${target.id},${JSON.stringify(op.tags)},${desc},${Math.max(1, op.quantity)},${op.done ? op.completed_at : null},${id},${due.date},${due.due_time},${due.due_timezone},${at},${c.id},${c.start},${op.add_count ?? 1},${op.added_at ?? null})`;
-			return { item_uid: id, ...(yield* changed(id)) };
+			const dueAt = yield* resolveDue(due);
+			const dueCycle = cycle(due.date);
+			const description = yield* textField(op.description, 'Description', false);
+			yield* sql`INSERT INTO items(name,name_key,done,list_id,active_tags,description,quantity,completed_at,uid,date,due_time,due_timezone,due_at,due_cycle,due_cycle_started_at,add_count,added_at) VALUES (${name},${key},${Number(op.done)},${target.id},${JSON.stringify(op.tags)},${description},${Math.max(1, op.quantity)},${op.done ? op.completed_at : null},${itemUid},${due.date},${due.due_time},${due.due_timezone},${dueAt},${dueCycle.id},${dueCycle.start},${op.add_count ?? 1},${op.added_at ?? null})`;
+			return { item_uid: itemUid, ...(yield* itemChangeSequence(itemUid)) };
 		}
-		const id = uuid(op.item_uid);
+		const itemUid = uuid(op.item_uid);
 		if (op.type === 'item.delete') {
-			yield* sql`DELETE FROM items WHERE list_id=${target.id} AND uid=${id}`;
+			yield* sql`DELETE FROM items WHERE list_id=${target.id} AND uid=${itemUid}`;
 			return {};
 		}
-		const [row] = yield* sql<ItemRow>`SELECT * FROM items WHERE list_id=${target.id} AND uid=${id}`;
+		const [row] =
+			yield* sql<ItemRow>`SELECT * FROM items WHERE list_id=${target.id} AND uid=${itemUid}`;
 		if (!row)
 			return yield* new Refusal({
 				code: 'item_not_found',
@@ -111,7 +116,7 @@ export function applyItem(op: ItemOp, target?: ListRow) {
 				yield* sql`UPDATE items SET quantity=${quantity} WHERE id=${row.id}`;
 		} else if (op.type === 'item.edit') {
 			const name = yield* textField(op.name, 'Name');
-			const desc = yield* textField(op.description, 'Description');
+			const description = yield* textField(op.description, 'Description');
 			const quantity = op.quantity == null ? row.quantity : Math.max(1, op.quantity);
 			const due = yield* mergeDue(row, op);
 			const scheduleChanged =
@@ -120,13 +125,13 @@ export function applyItem(op: ItemOp, target?: ListRow) {
 				due.due_timezone !== row.due_timezone;
 			const same =
 				name === row.name &&
-				desc === (row.description ?? '') &&
+				description === (row.description ?? '') &&
 				quantity === row.quantity &&
 				!scheduleChanged;
 			yield* version(op.base_seq, row.changed_seq, same);
 			if (!same) {
-				const at = scheduleChanged ? yield* resolveDue(due) : row.due_at;
-				const c = scheduleChanged
+				const dueAt = scheduleChanged ? yield* resolveDue(due) : row.due_at;
+				const dueCycle = scheduleChanged
 					? cycle(due.date)
 					: { id: row.due_cycle, start: row.due_cycle_started_at };
 				const key = itemNameKey(name);
@@ -137,9 +142,9 @@ export function applyItem(op: ItemOp, target?: ListRow) {
 						code: 'duplicate_name',
 						message: `'${name}' already exists`
 					});
-				yield* sql`UPDATE items SET name=${name},name_key=${key},description=${desc},quantity=${quantity},date=${due.date},due_time=${due.due_time},due_timezone=${due.due_timezone},due_at=${at},due_cycle=${c.id},due_cycle_started_at=${c.start} WHERE id=${row.id}`;
+				yield* sql`UPDATE items SET name=${name},name_key=${key},description=${description},quantity=${quantity},date=${due.date},due_time=${due.due_time},due_timezone=${due.due_timezone},due_at=${dueAt},due_cycle=${dueCycle.id},due_cycle_started_at=${dueCycle.start} WHERE id=${row.id}`;
 			}
 		}
-		return yield* changed(id);
+		return yield* itemChangeSequence(itemUid);
 	});
 }

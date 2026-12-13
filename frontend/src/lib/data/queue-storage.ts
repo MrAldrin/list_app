@@ -9,6 +9,7 @@
 //
 // Methods never reject: a storage failure switches to memory and the queue goes on.
 
+import { openKeyedDatabase } from './open-database';
 import { isRecord } from './snapshot-validate';
 import { requestValue, transact } from './snapshot-idb';
 import { classifyEntry, type StoredEntry } from './queue-entries';
@@ -114,40 +115,7 @@ interface StoredRecord {
 }
 
 export function openQueueDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		let request: IDBOpenDBRequest;
-		try {
-			request = factory.open(name, QUEUE_DATABASE_VERSION);
-		} catch (error) {
-			reject(error);
-			return;
-		}
-		let finished = false;
-		request.onupgradeneeded = () => {
-			const database = request.result;
-			if (!database.objectStoreNames.contains(QUEUE_STORE))
-				database.createObjectStore(QUEUE_STORE, { keyPath: 'key' });
-		};
-		request.onsuccess = () => {
-			if (finished) {
-				request.result.close();
-				return;
-			}
-			finished = true;
-			request.result.onversionchange = () => request.result.close();
-			resolve(request.result);
-		};
-		request.onerror = () => {
-			if (finished) return;
-			finished = true;
-			reject(request.error ?? new Error('IndexedDB could not be opened'));
-		};
-		request.onblocked = () => {
-			if (finished) return;
-			finished = true;
-			reject(new Error('IndexedDB upgrade is blocked'));
-		};
-	});
+	return openKeyedDatabase(factory, name, QUEUE_DATABASE_VERSION, [QUEUE_STORE]);
 }
 
 /** The raw entries of a stored record; anything else counts as empty. */

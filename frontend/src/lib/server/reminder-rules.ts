@@ -32,15 +32,17 @@ function normalizeRules(
 	now: Temporal.Instant,
 	newId: () => string
 ): Rule[] {
-	const byId = new Map(stored.filter((r): r is Fixed => r.kind === 'fixed').map((r) => [r.id, r]));
-	const reserved = new Set<string>();
+	const fixedRulesById = new Map(
+		stored.filter((rule): rule is Fixed => rule.kind === 'fixed').map((rule) => [rule.id, rule])
+	);
+	const reservedIds = new Set<string>();
 	for (const rule of inputs) {
 		if (rule.kind !== 'fixed' || rule.id === undefined) continue;
-		if (!byId.has(rule.id)) throw new Error('Unknown fixed reminder id');
-		if (reserved.has(rule.id)) throw new Error('A fixed reminder id may be used once');
-		reserved.add(rule.id);
+		if (!fixedRulesById.has(rule.id)) throw new Error('Unknown fixed reminder id');
+		if (reservedIds.has(rule.id)) throw new Error('A fixed reminder id may be used once');
+		reservedIds.add(rule.id);
 	}
-	const seen = new Set<string>();
+	const seenRuleKeys = new Set<string>();
 	return inputs.map((input): Rule => {
 		let rule: Rule;
 		if (input.kind === 'relative') {
@@ -53,14 +55,16 @@ function normalizeRules(
 						: relativeRule('calendar', amount * (unit === 'weeks' ? 7 : 1));
 		} else {
 			const { date, time, timezone, id } = input;
-			const sameWall = (old: Fixed) =>
-				old.date === date && old.time === time && old.timezone === timezone;
-			const old = id
-				? byId.get(id)
-				: [...byId.values()].find((r) => !reserved.has(r.id) && sameWall(r));
-			if (old && sameWall(old)) {
-				reserved.add(old.id);
-				rule = old;
+			const matchesWallTime = (storedRule: Fixed) =>
+				storedRule.date === date && storedRule.time === time && storedRule.timezone === timezone;
+			const storedRule = id
+				? fixedRulesById.get(id)
+				: [...fixedRulesById.values()].find(
+						(rule) => !reservedIds.has(rule.id) && matchesWallTime(rule)
+					);
+			if (storedRule && matchesWallTime(storedRule)) {
+				reservedIds.add(storedRule.id);
+				rule = storedRule;
 			} else {
 				const instant = wallInstant(Temporal.PlainDate.from(date), time, timezone);
 				if (Temporal.Instant.compare(instant, now) <= 0)
@@ -77,13 +81,13 @@ function normalizeRules(
 			}
 		}
 		const key = rule.kind === 'relative' ? rule.key : `fixed:${rule.instant}`;
-		if (seen.has(key))
+		if (seenRuleKeys.has(key))
 			throw new Error(
 				rule.kind === 'relative'
 					? 'Duplicate relative reminder'
 					: 'Two fixed reminders resolve to the same time'
 			);
-		seen.add(key);
+		seenRuleKeys.add(key);
 		return rule;
 	});
 }
@@ -109,16 +113,16 @@ export function draftPolicy(
 	return { ...policy, summary_enabled: preset === 'daily_summary', rules: presetRules(preset) };
 }
 
-export function samePolicy(a: PolicyView, b: PolicyView): boolean {
+export function samePolicy(current: PolicyView, next: PolicyView): boolean {
 	// Normalization excludes duplicates. For fixed rules the ID changes iff the
 	// wall intent changes. Reordering alone is a semantic no-op.
 	const identity = (rule: Rule) => (rule.kind === 'fixed' ? `fixed:${rule.id}` : rule.key);
-	const aRules = new Set(a.rules.map(identity));
+	const currentRuleIds = new Set(current.rules.map(identity));
 	return (
-		a.state === b.state &&
-		a.preset === b.preset &&
-		a.summary_enabled === b.summary_enabled &&
-		a.rules.length === b.rules.length &&
-		b.rules.every((r) => aRules.has(identity(r)))
+		current.state === next.state &&
+		current.preset === next.preset &&
+		current.summary_enabled === next.summary_enabled &&
+		current.rules.length === next.rules.length &&
+		next.rules.every((rule) => currentRuleIds.has(identity(rule)))
 	);
 }

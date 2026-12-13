@@ -1,6 +1,4 @@
-// Small rules of the list page, kept out of the components so Vitest can
-// test them. They copy what NiceGUI's list page does (`src/main.py`).
-
+import { browserStorage } from '#lib/ui/browser-storage.ts';
 import {
 	compareCodePoints,
 	ITEM_SORTS,
@@ -124,15 +122,6 @@ export function quantityBadge(quantity: number, showQuantities: boolean): string
 }
 
 const SHOW_QUANTITIES_KEY = 'list-app:show-quantities:';
-
-/** The browser's localStorage, or null where it is blocked (private mode, tests). */
-function browserStorage(): Storage | null {
-	try {
-		return globalThis.localStorage ?? null;
-	} catch {
-		return null;
-	}
-}
 
 /**
  * "Show quantities" (the − / + stepper on every row) for one list. A personal
