@@ -23,7 +23,6 @@ it. Raise the limit in the workspace's Usage page if that happens.
 | `APP_PASSWORD` | Required admin password for `/admin`. On Python, it also sets the initial password of a new default `Home` room. |
 | `DB_PATH` | Database file. Production: `/data/list.db`. Bun requires an absolute path to an existing database. Python defaults to `list.db` in the repository root. |
 | `PORT` | Listening port from Railway, default `8080`. In the Bun image, the start command passes it to `LISTR_TS_PORT`. Python accepts `--port` as an override. |
-| `VITE_HOME_HUB_URL` | Optional build argument. Set the HTTPS home hub origin with a trailing slash to return there when it launched ListR. Other visits use the Railway hub. This value is public. |
 | `LISTR_TS_HOST` | Bun listen address. The image sets `0.0.0.0`. The local build defaults to `127.0.0.1`. |
 | `LISTR_TS_PROTOCOL_HEADER`, `LISTR_TS_HOST_HEADER` | The Bun image uses Railway's `X-Forwarded-Proto` and `X-Forwarded-Host` to get the public origin. Only expose the image through a trusted proxy. |
 | `LISTR_TS_ORIGIN` | Optional fixed Bun origin. It overrides the forwarded headers. Use it for local HTTP tests. Leave it unset on Railway. |

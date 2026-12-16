@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import HubLink from '#lib/ui/HubLink.svelte';
 	import { resolve } from '$app/paths';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -81,12 +80,6 @@
 <div class="top-edge" aria-hidden="true"></div>
 <!-- On pages with a bottom bar, this is the screen that scrolls (see below). -->
 <div class="screen" bind:this={screen}>
-	<div class="hub-strip">
-		{#if page.route.id !== '/'}
-			<a href={resolve('/')}>← Back</a>
-		{/if}
-		<HubLink />
-	</div>
 	<!-- NiceGUI has its dark mode button on every page. Pages with a top bar
 	     show it there; the others get it here, above the page. -->
 	{#if theme.headerToggles === 0}
@@ -99,25 +92,6 @@
 <Toast />
 
 <style>
-	.hub-strip {
-		display: flex;
-		position: sticky;
-		top: 0;
-		z-index: 5;
-		background: var(--bg);
-		align-items: center;
-		max-width: 32rem;
-		margin: auto;
-		padding: 0 1rem;
-	}
-	.hub-strip a {
-		color: inherit;
-		font-weight: 600;
-	}
-	.screen:has(:global(.list-top-bar)) .hub-strip {
-		display: none;
-	}
-
 	/* Pages with a bottom bar scroll inside this box, not the whole document.
 	   The box always covers the part of the screen that the phone keyboard
 	   leaves visible. iOS moves the visible area down when a field gets focus;
