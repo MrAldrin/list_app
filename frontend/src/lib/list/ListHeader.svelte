@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Brand from '#lib/ui/Brand.svelte';
+	import HubLink from '#lib/ui/HubLink.svelte';
 	import BackLink from '#lib/ui/BackLink.svelte';
 
 	let {
@@ -29,6 +30,7 @@
 		{/if}
 		<h1 title={name}>{name}</h1>
 		<div class="end">
+			<HubLink />
 			{@render menu?.()}
 		</div>
 	</div>

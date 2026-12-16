@@ -10,6 +10,8 @@ COPY frontend/package.json frontend/bun.lock ./
 COPY frontend/patches ./patches
 
 FROM frontend-toolchain AS frontend-build
+# Optional public navigation target, baked into both browser builds.
+ARG VITE_HOME_HUB_URL
 RUN bun install --frozen-lockfile
 COPY frontend/ ./
 # SvelteKit imports the install manifest and icons shared with Python.
