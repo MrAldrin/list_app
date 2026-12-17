@@ -157,6 +157,12 @@ these guardrails after we have tried them. Do not remove them automatically.
 - Formatting and linting: `ruff`.
 - Version control: jj with git backend. Prefer jj workflows.
 
+## UI checks
+
+- Before you report UI work as done, run the [phone look](docs/browser-testing.md#phone-look)
+  and look at every screenshot yourself.
+- In your report, say whether a real iPhone was checked. If not, say so.
+
 ## Python quality checks
 
 Before reporting a task complete when Python files have changed, run:

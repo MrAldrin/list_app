@@ -174,6 +174,9 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "all_engines: also run on Firefox and WebKit; the engine can change the result",
     )
+    config.addinivalue_line(
+        "markers", "phone_look: WebKit only; saves phone screenshots to .phone-look/"
+    )
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -184,6 +187,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     engines = ["chromium"]
     if metafunc.definition.get_closest_marker("all_engines") is not None:
         engines = ["chromium", "firefox", "webkit"]
+    if metafunc.definition.get_closest_marker("phone_look") is not None:
+        engines = ["webkit"]  # the engine of every iPhone browser
     metafunc.parametrize("browser", engines, indirect=True, scope="session")
 
 

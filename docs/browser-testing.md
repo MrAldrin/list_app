@@ -35,6 +35,21 @@ uv run pytest browser_tests -q -n 0  # serial
 uv run pytest browser_tests -q -k svelte  # Svelte app only
 ```
 
+## Phone look
+
+Agents run this before they report UI work as done, then open every picture:
+
+```bash
+uv run pytest browser_tests/test_phone_look.py -q -n 0
+```
+
+It walks the main phone flow (sign in, room, list, long list scrolled, search
+while typing, room menu) in WebKit at iPhone size and saves the screenshots to
+`.phone-look/` (ignored by jj). The test only proves that the flow runs. The
+agent looks for blur, hidden or moved bars, overlaps and gaps. Add a screenshot
+when you change a screen that the flow does not show. It does not replace a
+check on a real iPhone.
+
 ## TypeScript server
 
 Build the [local Bun server](../frontend/README.md#local-typescript-server), then
