@@ -242,7 +242,10 @@ it('tells open pages about new changes only, through the room and the share link
 	const inRoom = await open(owner, room),
 		inShare = await open(visitor, path);
 	try {
-		await Promise.all([inRoom.seq(), inShare.seq()]);
+		const initial = await Promise.all([inRoom.seq(), inShare.seq()]);
+		expect(initial).toEqual([(await owner.feed()).seq, (await visitor.feed(path)).seq]);
+		// Creating the sibling list advanced only the room cursor.
+		expect(initial[0]).toBeGreaterThan(initial[1]);
 		const body = op('item.quantity_delta', { ...target, delta: 1 });
 		const first = await owner.submit(body);
 		expect(await Promise.all([inRoom.seq(), inShare.seq()])).toEqual([first.seq, first.seq]);
@@ -250,8 +253,12 @@ it('tells open pages about new changes only, through the room and the share link
 		expect(await Promise.all([inRoom.seq(), inShare.seq()])).toEqual([second.seq, second.seq]);
 		await owner.json('POST', link, {});
 		expect(await inShare.next()).toBe('event: revoked\ndata: {}\n\n');
+		// Rotation updates the list and advances the room cursor before sign-out.
+		expect(await inRoom.seq()).toBe((await owner.feed()).seq);
 		await owner.json('DELETE', room + '/session', undefined, 204);
-		expect(await inRoom.next()).toMatch(/^event: (seq|revoked)/);
+		expect(await inRoom.next()).toBe('event: revoked\ndata: {}\n\n');
+		expect(await inRoom.next()).toBe('');
+		expect(await inShare.next()).toBe('');
 	} finally {
 		await Promise.all([inRoom.close(), inShare.close()]);
 	}
