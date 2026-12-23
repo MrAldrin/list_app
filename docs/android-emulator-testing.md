@@ -34,7 +34,7 @@ On a Linux host with KVM (`emulator -accel-check` must report usable):
 3. Complete Chrome's first-run terms/privacy choices **yourself** in the emulator
    window. The tests do not press these buttons or sign in to Google. Unlock the
    virtual phone before starting a test.
-4. Run the smoke check:
+4. Run `bun run --cwd frontend build:ts`, then run the smoke check:
 
    ```bash
    ANDROID_HOME="$HOME/Android/Sdk" \
@@ -42,9 +42,7 @@ On a Linux host with KVM (`emulator -accel-check` must report usable):
      uv run python -m pytest android_tests -q -n 0
    ```
 
-   To check Bun, run `bun run --cwd frontend build:ts` first. Add
-   `--browser-backend typescript` to the pytest command. It starts the Bun
-   build on a fresh test database, not a Python HTTP server.
+   The tests run the Bun build against a fresh test database.
 
 ## What it checks
 

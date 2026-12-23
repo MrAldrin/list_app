@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => ({
 						'/static/icons/': { target: 'http://localhost:8080' }
 					}
 	},
-	// Tests use Svelte's browser code, as the app does (it never runs on a server).
+	// Components render only in the browser, including in tests.
 	resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
 	test: {
 		// Inline the real Effect driver; only its Bun native binding changes under Node.
@@ -57,6 +57,7 @@ export default defineConfig(({ mode }) => ({
 		},
 		// Reuse transforms between test runs; a clean install clears this ignored cache.
 		fsModuleCache: true,
+		allowOnly: false,
 		include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
 		coverage: {
 			provider: 'v8',
@@ -67,7 +68,14 @@ export default defineConfig(({ mode }) => ({
 				'src/lib/test-support/**', // fixtures and component harnesses
 				'src/lib/data/{offline-test-helpers,test-helpers}.ts' // data fixtures
 			],
-			reporter: ['text', 'json-summary']
+			reporter: ['text', 'json-summary'],
+			thresholds: {
+				statements: 82.1,
+				branches: 79.1,
+				functions: 82.1,
+				lines: 84.9,
+				'src/lib/server/**': { statements: 92.8, branches: 87, functions: 94.7, lines: 95.5 }
+			}
 		}
 	}
 }));

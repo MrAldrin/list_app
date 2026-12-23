@@ -23,7 +23,7 @@ Rules and mechanics: [offline editing details](background/offline-editing-detail
 ## Waiting changes
 
 - An offline item add is shown as queued, not as accepted by the server. The
-  browser's Unicode lowercase table is only a local estimate. Python decides
+  browser's Unicode lowercase table is only a local estimate. The server decides
   duplicates when the queued operation is sent. If the tables differ, an item
   can temporarily appear or be hidden as a local duplicate. The server's answer
   settles the projection: an accepted item appears in the feed, while a rejected

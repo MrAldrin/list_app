@@ -8,8 +8,7 @@ only appears on the phone. For device checks, see the
 
 - `localhost` means "this computer". Your phone cannot reach your laptop's
   `localhost`.
-- The app already listens on all network interfaces (`host="0.0.0.0"` in
-  `src/main.py`), so other devices can reach it through the laptop's address.
+- The phone test script listens on all network interfaces. Use a trusted network.
 - Tailscale gives the laptop a private address (`100.x.x.x`) that only your own
   devices can reach, at home or away.
 
@@ -25,12 +24,7 @@ Access is limited in two places. Direct HTTP access uses port `8080`:
 
 ## Steps
 
-1. Start the app (see the [README](../README.md)):
-
-   ```bash
-   uv run python src/main.py
-   ```
-
+1. Start the [phone test server](#svelte-app), not the loopback-only quick start.
 2. Turn on Tailscale on the phone.
 3. Open `http://100.121.200.49:8080`. Include `http://`; `https` does not work.
 4. Stop the app with `Ctrl+C` when done.

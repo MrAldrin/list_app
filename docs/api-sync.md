@@ -71,6 +71,6 @@ data: {}
 - The response headers are `Content-Type: text/event-stream`,
   `Cache-Control: no-store`, and `X-Accel-Buffering: no` (no proxy buffering).
 - The server closes the stream when it shuts down or restarts. It waits at most
-  `SHUTDOWN_TIMEOUT_SECONDS` in `src/server.py`. The server also closes the
+  `LISTR_TS_SHUTDOWN_TIMEOUT` seconds. The server also closes the
   stream when the database is unavailable.
 - When a connection drops, the client reconnects and reads the changes feed.

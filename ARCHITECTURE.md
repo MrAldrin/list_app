@@ -9,7 +9,7 @@ learning, targeting up to four simultaneous users rather than large-scale use.
 ## Core architecture decisions
 
 - **Frontend:** Svelte 5 with SvelteKit as a single-page app (SPA), built to
-  static files in `frontend/build/`. The browser runs the UI. See the
+  browser assets in `frontend/build-ts/client/`. The browser runs the UI. See the
   [frontend guide](frontend/README.md).
 - **Backend:** Bun, strict TypeScript and Effect 3 inside SvelteKit, with a
   JSON API under `/api/v1` (contract in [docs/api.md](docs/api.md)). Live updates reach open pages through
@@ -17,8 +17,8 @@ learning, targeting up to four simultaneous users rather than large-scale use.
 - **One process, one origin:** the Bun server serves the API and the browser
   app at `/`. There is no second server and no CORS.
 - **Storage:** SQLite, with one application instance using one database.
-  Schema changes use a small own migration runner, not Alembic, which would
-  add SQLAlchemy.
+  The server requires an existing schema. Only the development tool creates
+  databases. See [schema limits](docs/deployment.md#schema-migrations).
 - **Hosting:** Railway with persistent volume storage, built from the root
   `Dockerfile`. Deployment configuration, process limits, and recovery
   procedures belong in the [deployment guide](docs/deployment.md).
@@ -28,25 +28,12 @@ learning, targeting up to four simultaneous users rather than large-scale use.
   [conflict rules](docs/background/offline-editing-details.md#conflict-rules).
   Discuss other stack changes before implementation.
 
-## Backend rewrite
+## Behavior contract
 
-The owner approved a rewrite of the backend to TypeScript on 2026-11-23.
-Production switched from Python to Bun on 2026-11-25. Python FastAPI stays in
-the repository as the rollback until it is retired. The work is in the Beads
-epic `lr-5g6`.
-
-- **Stack:** Bun, strict TypeScript and Effect 3 inside SvelteKit, as one
-  process. Effect Schema is the API contract that server and browser share. The
-  server uses the same SQLite file and schema, so no data moves.
-- **Python is a reference, not an oracle.** The browser must see the same
-  `/api/v1` routes, JSON, status codes, rejection codes and cookies. The inside
-  of the server is free to differ and follows Effect style.
-- **Checks:** the existing browser suite judges the new server. Property tests
-  cover the op rules. Allium specs in `specs/` describe the app's behaviour.
-  They stay after the switch as the behaviour contract: agents read the spec
-  before they change an area, and new features start with a spec. The
-  evidence is in the
-  [stack research](docs/background/stack-research-2026-11/README.md).
+Read the relevant Allium spec in `specs/` before changing an area. Start
+new features with a spec. Effect Schema describes the shared wire format.
+Property tests check operations. The [browser suite](docs/browser-testing.md)
+checks the running server and browser together.
 
 ## Domain and security boundaries
 
@@ -98,31 +85,13 @@ back from a public list.
 
 ## Code boundaries
 
-The Bun server code is in `frontend/src/lib/server/` and
-`frontend/src/hooks.server.ts`. The Python files below serve only the
-rollback image until Python is retired.
+- `frontend/src/hooks.server.ts` and `routes/` handle requests.
+- `frontend/src/lib/server/` owns access, transactions, writes and live updates.
+- `frontend/src/lib/contracts/v1/` defines the [API contract](docs/api.md).
+- `frontend/install/` holds the manifest template and icons.
+- `frontend/scripts/test-database.ts` uses `schema.sql` for disposable data.
 
-- `src/main.py`: Entry point; runs uvicorn.
-- `src/server.py`: `create_app()` builds the FastAPI app (API, old install
-  routes, static files, then the Svelte app last).
-- `src/api/`: JSON API under `/api/v1`. `src/api/ops.py` holds the item and
-  list write rules; `src/api/cookies.py` holds the cookie flags for the room
-  and admin cookies. The contract is in [docs/api.md](docs/api.md).
-- `src/svelte_frontend.py`: Serves the built Svelte app at `/`, with the old
-  page addresses and `/app/...` redirects.
-- `src/pwa_routes.py`: Home-screen install manifests and icons, plus the
-  `/sw.js` kill switch (below). `src/install_manifest.py` builds the manifests.
-- `src/database_setup.py`: SQLite schema and the list of migrations.
-- `src/migrations.py`: versioned migration runner and pre-migration backup.
-- `src/database_crud.py`: Database reads/writes and persisted authorization.
-- `src/password_hashing.py`: The bcrypt hash for room passwords.
-- `src/identifiers.py`: Slugs, UUID checks and token hashes.
-- `src/room_cookies.py` and `src/admin_access.py`: Room cookie rules and the
-  admin cookie.
-- `src/room_invitations.py`: Invitation logic.
-- `src/live_updates.py`: Wakes open API live streams when a room changed.
-
-Rules that change data live in Python. Display rules, such as hiding
+Rules that change data live on the server. Display rules, such as hiding
 checked items, run in the browser so they work offline.
 
 ## Major UX decisions

@@ -1,10 +1,7 @@
-# Svelte frontend
+# Svelte app and Bun server
 
-The new browser-side frontend (SvelteKit in SPA mode, Svelte 5). It is built
-step by step following the [rewrite record](../docs/background/svelte-frontend-rewrite.md)
-and talks to Python through the [JSON API](../docs/api.md). It is the live app:
-Python serves the built files at `/`. The stack is in
-[ARCHITECTURE.md](../ARCHITECTURE.md).
+SvelteKit serves the browser app and [JSON API](../docs/api.md) together.
+See [architecture](../ARCHITECTURE.md).
 
 ## Setup
 
@@ -39,58 +36,39 @@ Review findings; do not run `bun audit fix` or change versions without approval.
 
 ## Develop
 
-Run two servers:
-
-1. Python, from the repository root: `uv run python src/main.py` (port 8080).
-   Do not use your real `list.db`; set `DB_PATH` to a test file.
-2. Svelte, from here: `bun run dev` (port 5173).
-
-Open <http://localhost:5173/>. Vite reloads the page when you save a file.
-It forwards `/api/…` requests to Python on 8080, so the browser sees one origin
-and the room cookies work. The install manifests and icons come from Python
-too.
+Start the [local server](../README.md#run-it-yourself) on port 8080.
+For live browser edits, run `bun run dev` and open <http://localhost:5173/>.
+Vite forwards API and install requests to port 8080. Rebuild and restart
+Bun after server edits.
 
 ## Build
 
-```sh
-bun run build
-```
-
-This runs `bun --bun run vite build` and writes static files to `build/`
-(ignored by version control). The `--bun` flag overrides Vite's Node shebang.
-Restart the Python server once after the first build; it then serves the app at
-<http://localhost:8080/>. Later builds need no restart.
+`bun run build` creates a static preview in `build/`. It has no server.
 
 ## Local TypeScript server
 
-The default build still makes static files for the Python server. To try the
-Bun server locally, use a SQLite backup of a **test** database that Python has
-already set up. Do not use the live database.
-
-```sh
-bun run build:ts
-env DB_PATH=/absolute/path/to/test-copy.db APP_PASSWORD=test-only \
-  LISTR_TS_ORIGIN=http://127.0.0.1:3000 bun --no-env-file build-ts/index.js
-```
-
-Open <http://127.0.0.1:3000/>. The server can write to the test copy. It does
-not run migrations or forward missing routes to Python. Stop it with Ctrl-C.
-See [TypeScript server checks](../docs/browser-testing.md#typescript-server)
-for the available routes and automated checks. The pinned Bun adapter patch
-sets security and cache headers even for assets that bypass SvelteKit hooks.
-It also keeps a missing current worker file a 404.
+`bun run build:ts` builds the app and server in `build-ts/`. Start it from
+the repository root as in the [quick start](../README.md#run-it-yourself).
+Use only a test database. The server never creates or migrates it.
+The pinned Bun adapter patch adds security and cache headers even for
+assets that bypass SvelteKit hooks. A missing worker returns 404.
 
 ## Checks
 
 ```sh
-bun run format && bun run lint && bun run test:lint && bun run check && bun run test && bun run build
+bun run format && bun run lint && bun run test:lint && bun run check
+bun run test:coverage && bun run test:ops && bun run build && bun run build:ts
 ```
 
 - `format`: Prettier.
 - `lint`: Prettier checks, then Oxlint, then the remaining ESLint checks.
 - `test:lint`: checks the lint configuration and its Svelte coverage.
 - `check`: TypeScript and Svelte type checks.
-- `test`: Vitest unit tests on Node (`src/**/*.test.ts`).
+- `test`: Vitest on Node, including server handlers and deployment tools.
+- `test:coverage`: the same tests with V8 coverage. It enforces overall and
+  server minimums for statements, branches, functions and lines. See
+  `vite.config.ts` for scope and limits. The deploy checks use this command.
+- `test:ops`: generated operation sequences against Bun.
 - `test:list`: list Vitest cases without running them.
 
 Native lint rules live in `.oxlintrc.json`. ESLint reads that file through

@@ -47,42 +47,23 @@ A jj workspace gets its own copy of tracked files only. Ignored files such as
 
 - `.venv`: `uv` creates it on the first `uv run`.
 - `frontend/node_modules`: run `bun install --frozen-lockfile` in `frontend/`.
-  `frontend/build/` is also not copied; build it again (see below).
-- `list.db`: the app creates an empty database on first start. Each workspace
-  keeps its own test data; do not symlink the main workspace's database.
+  `frontend/build-ts/` is also not copied; build it again (see below).
+- Keep a separate test database in `local_only/`. Never share a live database.
 
 Testing on a phone before deploying is optional and rarely needed; see
 [phone testing](local-network-testing.md).
 
 ## Start the app
 
-Build the frontend once, then start the server:
-
-```bash
-(cd frontend && bun run build)
-uv run python src/main.py
-```
-
-Open <http://localhost:8080/admin> and sign in with `APP_PASSWORD` to find the
-default room or create room invitations. Room access still requires its own
-password; admin login does not bypass it. The server starts without a frontend
-build and logs a warning, but it does not serve the app.
-
-The default database is `list.db` in the repository root, regardless of the
-startup directory. Optional `DB_PATH` overrides it. The port defaults to `8080`;
-set `PORT` or override it with `uv run python src/main.py --port 8081`.
-
-For automatic restarts after local code edits, set `APP_RELOAD=true` in `.env`
-(already included in `.env.example`). See the [deployment guide](deployment.md)
-for configuration and production behavior.
-
-The server listens on all network interfaces. Use it only on a trusted network
-during development.
+Follow the [quick start](../README.md#run-it-yourself). The database tool
+requires an absolute path and refuses to overwrite an existing file. To
+restart the server, repeat only the last command. Admin access does not
+grant room access. Use `LISTR_TS_PORT` to change the local port.
 
 ## Develop the frontend
 
-Run two servers: Python as above (port 8080), and `bun run dev` in `frontend/`
-(port 5173). Open <http://localhost:5173/>; Vite forwards `/api` to Python.
+For live browser edits, keep the Bun server on port 8080 and run
+`bun run dev` in `frontend/`. Open <http://localhost:5173/>.
 Setup and checks: [frontend guide](../frontend/README.md).
 
 To try the built app on a phone with a test database, run
@@ -95,7 +76,7 @@ To try the built app on a phone with a test database, run
 uv run pytest -q
 ```
 
-Before a change is done, run the full [Python quality checks](../AGENTS.md#python-quality-checks).
+Follow the [app](../AGENTS.md#app-quality-checks) and [Python](../AGENTS.md#python-quality-checks) check rules.
 
 Tests provide their own credentials and databases; they do not need your real
 passwords. Tests run across 8 worker processes by default. Production
@@ -110,7 +91,6 @@ uv run pytest -q -n 0  # Serial (also use this with --pdb)
 
 Real-browser tests (Chromium, Firefox and WebKit) are a separate suite. Setup,
 commands, coverage and diagnostics: [browser testing](browser-testing.md).
-Why eight workers and real password hashing: [test speed decision](background/test-suite-speed.md#worker-and-hashing-decision).
 
 ## Behavior specs
 

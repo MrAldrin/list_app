@@ -47,18 +47,7 @@ revalidate access. Room pages address lists and items by public `uid`
 ([API](api.md)). The application remains single-instance; see
 [deployment](deployment.md).
 
-## Rollout and verification
+## Verification
 
-The [deploy script](deployment.md#backup-before-deploying) takes a backup.
-Startup adds and backfills tokens automatically. Existing room URLs/passwords,
-manifest addresses, and remembered-access mechanisms are unchanged. Replace any
-previously saved or shared public list URLs with new Share links. Rolling back
-to older application code re-exposes the old public slug routes. Do not treat
-that as a security-preserving rollback.
-
-Automated coverage: `tests/test_public_share_tokens.py`,
-`tests/test_api_share.py` and the [real-browser suite](browser-testing.md)
-(`test_svelte_share.py`). All run locally over HTTP
-only.
-
-These automated tests are the verification; there are no extra manual checks.
+See `frontend/src/lib/server/sharing.test.ts` and the
+[real-browser suite](browser-testing.md) (`test_svelte_share.py`).

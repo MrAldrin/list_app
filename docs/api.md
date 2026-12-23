@@ -1,15 +1,13 @@
 # JSON API (Svelte frontend)
 
-This is the contract between the Python server and the Svelte app. The reference
+This is the contract between the Bun server and the Svelte app. The reference
 is split by area; this page describes the rules shared by every area.
 
 The Effect schemas in `frontend/src/lib/contracts/v1/routes.ts` describe the
 wire shapes. The frontend imports their types. It does not use the schemas to
-validate live requests or responses. To check sample Python responses against
-the schemas, install the frontend dependencies and run
-`uv run pytest -q tests/test_api_v1_contract.py` from the repository root.
+validate live requests or responses.
 
-Write rules live in Python and apply to every write path. See [item
+Write rules live on the server and apply to every write path. See [item
 writes](item-writes.md). The client applies checked-item visibility. See
 [checked-item visibility](checked-item-visibility.md).
 
@@ -54,17 +52,16 @@ creation invitations never do.
 Every response, whether API or page, sends `X-Content-Type-Options: nosniff`,
 `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`.
 These headers stop other sites from framing the app. The code is in
-`src/security_headers.py`. There is no full Content-Security-Policy yet because
+`frontend/src/lib/server/api.ts` and the Bun adapter patch. There is no full Content-Security-Policy yet because
 the app shell has an inline theme script.
 
 ## API version
 
-`API_VERSION` in `src/api/version.py` is a whole number set by hand. The server
-sends it as `X-Api-Version` on every `/api` answer. The frontend keeps the
-number it was built for as `EXPECTED_API_VERSION` in
-`frontend/src/lib/contracts/v1/version.ts`. A test checks that both are equal.
+Server and browser share `EXPECTED_API_VERSION` in
+`frontend/src/lib/contracts/v1/version.ts`. The server sends it as
+`X-Api-Version` on every API response.
 
-- Bump both together in a change that would break a frontend still open in a
+- Bump the version in a change that would break a frontend still open in a
   browser: a changed meaning, a removed or renamed field, or a new rule for
   writes. Adding a field or an endpoint needs no bump.
 - A page that sees another number blocks writes and shows a Reload banner (see
@@ -109,7 +106,7 @@ Every `POST` and `DELETE` must:
 
 - send `Origin` equal to the server's own origin (scheme and host), and
   `Sec-Fetch-Site` either absent or `same-origin`. This reuses the check in
-  `src/room_cookies.py`. CORS is never enabled.
+  `frontend/src/lib/server/room-cookies.ts`. CORS is never enabled.
 - send a JSON body with `Content-Type: application/json` (`DELETE …/session`
   has no body).
 

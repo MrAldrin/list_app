@@ -33,26 +33,14 @@ Existing rooms and their access tokens are unaffected.
 
 ## Implementation boundaries
 
-`src/room_invitations.py` stores invitation token hashes and lifecycle
+`frontend/src/lib/server/room-invitations.ts` stores invitation token hashes and lifecycle
 timestamps in the separate `room_invitations` table. Public creation at
 `/create-room/{token}` rechecks expiry and revocation inside the room-creation
 transaction. An earlier valid page load is not enough to authorize creation. The
-invitation API endpoints recheck admin authentication on every call
-(`src/api/invitations.py`). Creators choose a room password, then use the normal
+admin [invitation endpoints](api-sharing.md#creation-invitations) check admin
+access on every call. Creators choose a room password, then use the normal
 room sign-in flow. Invitations do not introduce individual accounts. No rate
 limiting or CAPTCHA is implemented for this feature.
-
-The Svelte app has the same flow at `/admin` and `/create-room/{token}`, through
-the [JSON API](api-sharing.md#creation-invitations), and follows the same rules.
-Both apps share the invitations: a link from either one works in both.
-
-## Deployment and migration
-
-The `room_invitations` table is created by the schema migrations
-(`src/database_setup.py`); no manual SQL is needed. Migration 11 adds a
-`rooms_created` counter to each invitation. Rooms do not record which invitation
-created them, so invitations that existed before this migration start at 0.
-Rooms they created earlier are not counted.
 
 There is no abuse throttling, by agreement. Production should use HTTPS.
 Invitation pages send `Cache-Control: no-store` and `Referrer-Policy:

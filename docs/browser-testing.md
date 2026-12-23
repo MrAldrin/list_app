@@ -10,7 +10,7 @@ sessions.
 ```bash
 uv sync
 uv run playwright install chromium firefox webkit
-uv run pytest browser_tests -q -n 4
+uv run python scripts/run_test_tier.py browser
 ```
 
 - Four workers is the documented local setting for the full suite. A
@@ -25,6 +25,10 @@ uv run pytest browser_tests -q -n 4
   is close to Safari but not identical. It is our Safari check. For device
   checks, see the [risk level](scope.md#risk-level).
 - The plain `uv run pytest -q` does not run these tests.
+
+The tier runner takes both [browser locks](#test-tiers). For every direct
+pytest command below, including the phone look, prefix the command with
+`flock ~/.local/state/night-loop/browser.lock flock ~/.local/state/night-loop/list_app/browser.lock`.
 
 Smaller runs while debugging:
 
@@ -52,29 +56,13 @@ check on a real iPhone.
 
 ## TypeScript server
 
-Build the [local Bun server](../frontend/README.md#local-typescript-server), then
-run this check from the repository root:
+The fixture starts the [Bun build](../frontend/README.md#local-typescript-server)
+on a fresh database. Files named `test_typescript_*.py` exercise the built
+server over HTTP without a browser. These include native SQLite, real cookies,
+live streams, shutdown, install assets and startup checks. Run them with:
 
 ```bash
-flock ~/.local/state/night-loop/browser.lock flock ~/.local/state/night-loop/list_app/browser.lock \
-  uv run pytest browser_tests/test_svelte_rooms.py -q -n 0 --browser-backend typescript \
-  -k last_room_contract
-```
-
-The main browser fixture starts Bun on a fresh test database with the same
-schema. It does not forward requests to Python. The default is still
-`--browser-backend python`.
-
-Bun serves room and share changes feeds and live events, install paths and
-`/healthz`. The install and worker tests use the Bun build when you select the
-TypeScript backend. The request
-tests below do not start a browser:
-
-```bash
-flock ~/.local/state/night-loop/browser.lock flock ~/.local/state/night-loop/list_app/browser.lock \
-  uv run pytest browser_tests/test_typescript_room_access.py browser_tests/test_typescript_room_feed.py \
-  browser_tests/test_typescript_install.py browser_tests/test_typescript_live.py \
-  -q --browser-backend typescript
+uv run python scripts/run_test_tier.py affected-browser browser_tests/test_typescript_*.py
 ```
 
 ## Engine selection
@@ -170,8 +158,7 @@ budget before enabling the paused journeys.
 Smoke collection must include all four bodies on Chromium. The smoke bodies
 also keep the all-engines marker, so `cross-engine` and `full` run them on
 Firefox and WebKit.
-Use `-m layer_api`, `layer_database`, `layer_service` or `layer_tool` to filter
-Python tests by the inventory's file layer. `layer_python`, `layer_browser` and
+Use `-m layer_tool` for the Python tool tests. `layer_python`, `layer_browser` and
 `layer_android` identify suites. Frontend layers remain Vitest files, not pytest
 markers. A marker does not override pytest's default `tests/` search path;
 request `browser_tests` or `android_tests` explicitly for those suites.
@@ -200,7 +187,7 @@ Do not add retries, skips, longer timeouts or arbitrary waits to hide failures.
   ([Playwright #41618](https://github.com/microsoft/playwright/issues/41618)).
   Profiles are deleted after their contexts close. Replacement tabs stay blank
   until the old tab closes: closing WebKit's last tab would exit the browser.
-- Server tracebacks and browser JavaScript errors fail the test.
+- Unexpected API errors, server error logs and browser JavaScript errors fail the test.
 - Servers and browsers are always shut down, even on failure.
 
 ## Debugging failures
@@ -244,9 +231,9 @@ Traces hold test data only. Never point this harness at production.
 
 ## Svelte build
 
-The Svelte tests need `frontend/build/`. If it is missing or older than the
-frontend sources, the tests run `bun run build` first. Without `bun` on the
-`PATH` they fail and ask you to run `bun run build` in `frontend/`.
+The Svelte tests need `frontend/build-ts/`. If it is missing or older than the
+frontend sources, the tests run `bun run build:ts` first. Without `bun` on the
+`PATH` they fail and ask you to run `bun run build:ts` in `frontend/`.
 
 Scenario-by-scenario detail and past timings are in
 [background](background/browser-testing.md).

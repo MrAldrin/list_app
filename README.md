@@ -1,4 +1,4 @@
-<img src="src/static/icons/icon-192.png" alt="" width="64" align="right">
+<img src="frontend/install/icons/icon-192.png" alt="" width="64" align="right">
 
 # ListR — shared lists
 
@@ -40,34 +40,29 @@ flowchart LR
     Phone -.-> Store[On-device store<br/>for offline edits]
 ```
 
-One Bun process serves both the API and the Svelte app. The Python server
-stays as a rollback until it is retired. The
+One Bun process serves both the API and the Svelte app. The
 [architecture](ARCHITECTURE.md) explains the decisions.
 
 ## Run it yourself
 
-ListR is a hosted app, so there is no one-command install. To run a copy on
-your own computer you need:
-
-- Python 3.13 or newer and [uv](https://docs.astral.sh/uv/)
-- Node 24 and [Bun](https://bun.sh)
-- An `APP_PASSWORD` in `.env` (copy `.env.example`)
+Use Node 24 and [Bun](https://bun.sh) 1.4.4. From the repository root,
+copy `.env.example` to `.env` if needed. Set a private `APP_PASSWORD`.
+Run the database command once to create a local Home room:
 
 ```bash
-uv sync
-cp .env.example .env
-(cd frontend && bun install --frozen-lockfile && bun run build)
-uv run python src/main.py
+(cd frontend && bun install --frozen-lockfile && bun run build:ts)
+mkdir -p local_only
+DB_PATH="$PWD/local_only/list.db" bun frontend/scripts/test-database.ts
+DB_PATH="$PWD/local_only/list.db" LISTR_TS_PORT=8080 bun frontend/build-ts/index.js
 ```
 
-Before you start the server, edit `.env` and set `APP_PASSWORD` to your own
-password. Then open <http://localhost:8080/admin> and sign in with it. The
-[development guide](docs/development.md) has the full setup, tests and
-frontend development. To host it, see the [deployment guide](docs/deployment.md).
+Open <http://127.0.0.1:8080/admin> and sign in with that password.
+See [development](docs/development.md) for Python tools, tests and local setup,
+and [deployment](docs/deployment.md) for hosting.
 
 ## Quality
 
-- Python tests with pytest, frontend tests with Vitest.
+- Vitest for browser and server code, pytest for Python tools.
 - Real-browser tests in Chromium, Firefox and WebKit, plus an Android emulator
   suite. See the [testing guide](docs/testing.md).
 - Ruff for formatting and linting, ty for type checks.
@@ -76,11 +71,11 @@ frontend development. To host it, see the [deployment guide](docs/deployment.md)
 
 | Path                               | Purpose                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------- |
-| `src/`                             | Python server, kept as the rollback. `main.py` is the entry point.         |
 | `frontend/`                        | Svelte app and the Bun server (`src/lib/server/`).                         |
+| `frontend/scripts/`                | Database setup, deploy with backup and operation checks.                   |
 | `tests/`                           | Pytest suite.                                                              |
 | `browser_tests/`, `android_tests/` | Real-browser and Android emulator suites.                                  |
-| `scripts/`                         | Helpers: deploy with backup, phone serving, test data, icons.              |
+| `scripts/`                         | Phone serving, test data, icons and test selection.              |
 | `docs/`                            | Current behavior, contracts and guides. Start at the [hub](docs/index.md). |
 | `plans/`                           | The [task entry point](plans/backlog.md) and detail for larger items.      |
 

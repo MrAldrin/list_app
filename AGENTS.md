@@ -11,7 +11,7 @@
 - [`README.md`](README.md) owns the repo map and quick start.
   [`ARCHITECTURE.md`](ARCHITECTURE.md) owns the stack and its boundaries; if
   code deviates from it, tell the owner and agree which one changes.
-- Follow best practice for Python web development. Split large tasks into
+- Use strict TypeScript for the app. Python is for tooling and browser tests. Split large tasks into
   small, testable chunks.
 - When working in a new jj workspace, remind the owner of the
   [new workspace setup](docs/development.md#new-jj-workspace) if `.env` is missing.
@@ -163,6 +163,13 @@ these guardrails after we have tried them. Do not remove them automatically.
   and look at every screenshot yourself.
 - In your report, say whether a real iPhone was checked. If not, say so.
 
+## App quality checks
+
+Run the [frontend checks](frontend/README.md#checks) for app or TypeScript
+tool changes. Run coverage on the whole suite, not just changed files.
+Do not lower thresholds, exclude product code, or disable tests to pass.
+Report failures and missing checks. Never use the deploy command for testing.
+
 ## Python quality checks
 
 Before reporting a task complete when Python files have changed, run:
@@ -173,8 +180,8 @@ uv run ruff check --fix .
 uv run pytest -q
 ```
 
-Then verify that formatting, linting and types are clean (`ty` checks `src/`
-only):
+Then verify that formatting, linting and types are clean (`ty` checks `scripts/`
+and `tests/`):
 
 ```bash
 uv run ruff format --check .

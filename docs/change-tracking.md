@@ -2,7 +2,7 @@
 
 The database tracks every change to room data, so the [changes
 feed](api-sync.md#reading-the-changes-feed) can send only what changed. SQLite
-triggers do the work (migration 4 in `src/database_setup.py`). They run inside
+triggers do the work (see `frontend/scripts/schema.sql`). They run inside
 the writer's transaction, covering every write path (the API, share links and
 admin). A rolled-back write leaves no trace.
 

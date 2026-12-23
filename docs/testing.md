@@ -7,7 +7,8 @@ The [scope](scope.md#risk-level) owns release risk and acceptance rules.
 
 | Layer | What it checks | Main limit |
 | --- | --- | --- |
-| Python (`tests/`) | API authorization, data rules, transactions, migrations, and server helpers against disposable data | It does not run the browser UI. |
+| Python (`tests/`) | Development tools, including seeding and phone serving | Does not run the app UI. |
+| Server (Vitest) | Real request handlers and hooks, including access and write transactions, on disposable SQLite databases | Node supplies SQLite through a test adapter. Built Bun tests check native behavior. |
 | Frontend (`frontend/src/**/*.test.ts`) | Client state, offline storage and queue rules, synchronization, and selected component behavior | Simulated browser APIs do not prove real engine behavior. |
 | Browser (`browser_tests/`) | Real UI journeys, separate member/visitor sessions, live updates, offline behavior, and stale access. Chromium runs every test; Firefox and WebKit run one journey for each [engine-dependent feature](browser-testing.md#engine-selection) | Local HTTP is not production HTTPS or a real phone installation. Firefox and WebKit run outside the deploy gate, so their findings can arrive after a deploy. |
 | Android (`android_tests/`) | Chrome and installed-app journeys on the dedicated emulator | It does not establish iPhone behavior. Run serially. |
@@ -30,9 +31,10 @@ smoke again for the same feedback check. Also run affected non-core browser
 journeys when changing those features. This does not change the
 [deployment checks](deployment.md#deployment-checklist).
 
-Some Python route tests and the built-shell contract need a frontend build;
-without it, they skip. Build first when checking them. The built-shell contract
-uses Bun to refresh an existing build when frontend inputs are newer.
+Vitest runs the real Effect driver with Node’s SQLite binding and calls Bun for
+password hashing. A test cookie jar is not a browser. The built-server tests
+check HTTP serialization. The deployment tests use local files and simulated
+remote commands, never production.
 Do not replace a required engine or device check with a faster layer. Use only
 disposable databases and test credentials.
 
