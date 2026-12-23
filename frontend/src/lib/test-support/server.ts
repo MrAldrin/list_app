@@ -20,7 +20,7 @@ export const op = (type: string, fields: Record<string, unknown> = {}) => ({
 	...fields
 });
 
-// Use Bun's own bcrypt implementation, including the cost requested by the server.
+// Use Bun's own bcrypt implementation even for the fast fixtures.
 function bcrypt(method: string, args: unknown[]) {
 	return JSON.parse(
 		execFileSync(
@@ -35,7 +35,7 @@ function bcrypt(method: string, args: unknown[]) {
 	);
 }
 
-export function serverDatabase() {
+export function serverDatabase({ fastRoomHashes = false } = {}) {
 	let directory: string;
 	let template: string;
 	let db: DatabaseSync;
@@ -64,7 +64,12 @@ export function serverDatabase() {
 		vi.stubGlobal('Bun', {
 			password: {
 				verify: async (...args: unknown[]) => bcrypt('verify', args),
-				hash: async (...args: unknown[]) => bcrypt('hash', args)
+				hash: async (value: string, options: { algorithm: string; cost: number }) => {
+					// Handler tests for other features need working credentials but not a slow hash.
+					// Access tests run the unmodified options and check the stored cost.
+					if (fastRoomHashes) expect(options).toEqual({ algorithm: 'bcrypt', cost: 12 });
+					return bcrypt('hash', [value, fastRoomHashes ? { ...options, cost: 4 } : options]);
+				}
 			}
 		});
 		db = new DatabaseSync(filename);

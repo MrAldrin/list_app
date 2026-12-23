@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import {
 	client,
 	id,
-	member,
+	signedInClient,
 	password,
 	op,
 	room,
@@ -14,7 +14,7 @@ import { draftPolicy, samePolicy, type PolicyDraft, type PolicyView } from './re
 import { instantText, validateZone, wallInstant } from './zoned-time';
 import { hashToken } from './room-cookies';
 
-const db = serverDatabase();
+const db = serverDatabase({ fastRoomHashes: true });
 const base = room + '/reminders',
 	enroll = base + '/enrollment',
 	prefs = base + '/preferences',
@@ -116,8 +116,8 @@ it('reserves fixed identities before matching wall intent and never reactivates 
 	}
 });
 it('binds enrollment to the device and room, isolates revisions and cannot reactivate a cut grant by replay', async () => {
-	const a = await member(),
-		b = await member();
+	const a = signedInClient(db()),
+		b = signedInClient(db());
 	expect(await a.json('GET', prefs)).toEqual({
 		enrollment: { state: 'not_enrolled', revision: null }
 	});
@@ -199,7 +199,7 @@ it('binds enrollment to the device and room, isolates revisions and cannot react
 	expect(db().prepare('SELECT * FROM processed_ops').all()).toEqual([]);
 });
 it('only explicit enrollment renews an expired grant and a lost installation needs fresh settings', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	await c.json('POST', enroll, write({ timezone }));
 	const update = write({ base_revision: 1, summary_time: '07:30', mode: 'scheduled' });
 	const saved = await c.json('PATCH', prefs, update);
@@ -238,7 +238,7 @@ it('only explicit enrollment renews an expired grant and a lost installation nee
 });
 
 it('keeps one device across rooms without sharing room grants or personal operation answers', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	db().exec(
 		"INSERT INTO rooms(name,slug,password_hash) SELECT 'Other','other',password_hash FROM rooms"
 	);
@@ -260,7 +260,7 @@ it('keeps one device across rooms without sharing room grants or personal operat
 	expect(db().prepare('SELECT room_id FROM reminder_enrollments').all()).toHaveLength(2);
 });
 it('previews inherited, overridden and disabled policies without leaking device settings into room changes', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const target = await stockedList(c);
 	const list = `${base}/lists/${target.list_uid}/policy`,
 		item = `${base}/items/${target.item_uid}/policy`;
@@ -317,7 +317,7 @@ it('previews inherited, overridden and disabled policies without leaking device 
 	await c.json('POST', preview, input, 404);
 });
 it('finds a list or item by number or UID, only in the current room and with its own policy', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	// The fixed reminder must be in the future at the time of the write.
 	using clock = vi.spyOn(Temporal.Now, 'instant');
 	clock.mockReturnValue(Temporal.Instant.from('2027-03-01T00:00Z'));
@@ -354,8 +354,8 @@ it('finds a list or item by number or UID, only in the current room and with its
 	expect(custom.policy.rules).toMatchObject([{ ...fixed, instant: '2027-03-28T01:00:00.000Z' }]);
 });
 it('stops reminders only for the room whose password changes, and keeps an opt-out', async () => {
-	const a = await member(),
-		b = await member();
+	const a = signedInClient(db()),
+		b = signedInClient(db());
 	db().exec(
 		"INSERT INTO rooms(name,slug,password_hash) SELECT 'Other','other',password_hash FROM rooms"
 	);

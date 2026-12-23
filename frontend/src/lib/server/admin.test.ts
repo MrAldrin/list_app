@@ -2,7 +2,7 @@ import { it, expect, vi } from 'vitest';
 import { client, member, password, session, serverDatabase } from '../test-support/server';
 import { hashToken } from './room-cookies';
 
-const db = serverDatabase();
+const db = serverDatabase({ fastRoomHashes: true });
 const admin = '/admin/session',
 	rooms = '/admin/rooms',
 	invitations = '/admin/invitations';
