@@ -55,6 +55,17 @@ export function requireRoomAccess(slug: string, token: string | null) {
 	);
 }
 
+// Use the caller's transaction so answers and live events see the same cursor.
+export function readRoomSeq(roomId: number) {
+	return Effect.gen(function* () {
+		const sql = yield* SqliteClient.SqliteClient;
+		const [{ seq }] = yield* sql<{
+			seq: number;
+		}>`SELECT change_seq AS seq FROM rooms WHERE id=${roomId}`;
+		return seq;
+	});
+}
+
 function samePasswordState(checked: RoomState, current: RoomState | undefined): boolean {
 	return (
 		checked.id === current?.id &&

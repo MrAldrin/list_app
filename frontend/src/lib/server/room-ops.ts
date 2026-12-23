@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { SqliteClient } from '@effect/sql-sqlite-bun';
 import { Effect, Schema } from 'effect';
-import { OpResponse, SentOp, SentShareOp } from '#lib/contracts/v1/ops.ts';
+import { OpResponse, SentOp } from '#lib/contracts/v1/ops.ts';
 import { apiError } from './api';
 import { wakeRoomStreams } from './live-streams';
-import { requireRoomAccess } from './room-access';
+import { readRoomSeq, requireRoomAccess } from './room-access';
+import { readShareSeq, requireShareOp } from './share-access';
 import { timestamp, uuid, type Answer, type Operation, type Result, type Scope } from './op-domain';
 import { applyItem } from './op-items';
 import { applyList, findTarget, unavailableList, type ListRow } from './op-lists';
@@ -67,16 +68,7 @@ function apply(scope: Scope, op: Operation, target?: ListRow) {
 	}
 }
 function answerSeq(scope: Scope) {
-	return Effect.gen(function* () {
-		const sql = yield* SqliteClient.SqliteClient;
-		const list = scope.sharedList;
-		const [row] = list
-			? yield* sql<{
-					seq: number;
-				}>`SELECT COALESCE(MAX(seq),0) AS seq FROM (SELECT changed_seq AS seq FROM lists WHERE id=${list.id} UNION ALL SELECT changed_seq FROM items WHERE list_id=${list.id} UNION ALL SELECT changed_seq FROM deletions WHERE list_uid=${list.uid} UNION ALL SELECT changed_seq FROM share_seq_floors WHERE list_uid=${list.uid})`
-			: yield* sql<{ seq: number }>`SELECT change_seq AS seq FROM rooms WHERE id=${scope.roomId}`;
-		return row.seq;
-	});
+	return scope.sharedList ? readShareSeq(scope.sharedList) : readRoomSeq(scope.roomId);
 }
 
 // The caller admits the room or share inside the same write transaction.
@@ -90,8 +82,8 @@ export function submitOpInTransaction(scope: Scope, { op, hash }: Prepared) {
 			const [admitted] =
 				yield* sql`SELECT 1 FROM lists WHERE id=${list.id} AND uid=${list.uid} AND room_id=${scope.roomId}`;
 			if (!admitted) return yield* apiError(401, 'share_unavailable');
-			if (!Schema.is(SentShareOp)(op))
-				return yield* apiError(422, 'invalid_request', 'A share link cannot do this.');
+			// Direct transaction callers must not be able to replay a privileged answer.
+			yield* requireShareOp(op);
 		}
 		const [prior] = yield* sql<{
 			room_id: number;

@@ -125,6 +125,10 @@ it('rejects privileged operations, cross-origin, invalid media and short tokens 
 		expect(response.status).toBe(status);
 		expect((await response.json()).error.code).toBe(code);
 	}
+	// A forbidden operation must not reveal whether a link is current.
+	expect(
+		(await visitor.submit(op('list.delete', { list_uid }), 422, '/share/short')).error.code
+	).toBe('invalid_request');
 	expect((await visitor.submit(safe, 401, '/share/short')).error.code).toBe('share_unavailable');
 	expect(stored()).toEqual(before);
 	expect((await send(safe)).status).toBe('applied');

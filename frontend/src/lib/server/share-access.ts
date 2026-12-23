@@ -1,9 +1,17 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
+import { SentShareOp } from '#lib/contracts/v1/ops.ts';
 import { apiError } from './api';
 
 type SharedList = { id: number; uid: string };
 type ShareAccess = SharedList & { roomId: number; roomSlug: string };
+
+const isShareOp = Schema.is(SentShareOp);
+export function requireShareOp(op: unknown) {
+	return isShareOp(op)
+		? Effect.void
+		: Effect.fail(apiError(422, 'invalid_request', 'A share link cannot do this.'));
+}
 
 // Call inside the transaction for the read, write or live cursor check.
 export function requireShareAccess(token: string) {

@@ -3,17 +3,15 @@ import { SqliteClient } from '@effect/sql-sqlite-bun';
 import { Effect, Schema } from 'effect';
 import { RequestUid } from '#lib/contracts/v1/common.ts';
 import type { ShareFeed } from '#lib/contracts/v1/feed.ts';
-import { SentShareOp } from '#lib/contracts/v1/ops.ts';
 import { apiError } from './api';
 import { wakeRoomStreams } from './live-streams';
 import { uuid } from './op-domain';
 import { requireRoomAccess } from './room-access';
 import { readFeedItems, readFeedLists } from './room-feed';
 import { submitOpInTransaction, type prepareOp } from './room-ops';
-import { readShareSeq, requireShareAccess } from './share-access';
+import { readShareSeq, requireShareAccess, requireShareOp } from './share-access';
 
 const isListUid = Schema.is(RequestUid);
-const isShareOp = Schema.is(SentShareOp);
 
 export function roomShareLink(slug: string, token: string | null, listUid: string, reset = false) {
 	return Effect.gen(function* () {
@@ -67,8 +65,8 @@ export function readShareFeed(token: string, roomTokenFor: (slug: string) => str
 
 export function submitShareOp(token: string, prepared: ReturnType<typeof prepareOp>) {
 	return Effect.gen(function* () {
-		if (!isShareOp(prepared.op))
-			return yield* apiError(422, 'invalid_request', 'A share link cannot do this.');
+		// Reject privileged requests before looking up a token, even an invalid one.
+		yield* requireShareOp(prepared.op);
 		const sql = yield* SqliteClient.SqliteClient;
 		const { roomId, result } = yield* sql.withTransaction(
 			Effect.gen(function* () {

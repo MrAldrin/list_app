@@ -1,6 +1,6 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
 import { Effect } from 'effect';
-import { requireRoomAccess } from './room-access';
+import { readRoomSeq, requireRoomAccess } from './room-access';
 import { readShareSeq, requireShareAccess } from './share-access';
 
 export function readRoomCursor(slug: string, token: string | null) {
@@ -9,10 +9,7 @@ export function readRoomCursor(slug: string, token: string | null) {
 		return yield* sql.withTransaction(
 			Effect.gen(function* () {
 				const { id } = yield* requireRoomAccess(slug, token);
-				const [{ seq }] = yield* sql<{ seq: number }>`
-					SELECT change_seq AS seq FROM rooms WHERE id = ${id}
-				`;
-				return { roomId: id, seq };
+				return { roomId: id, seq: yield* readRoomSeq(id) };
 			})
 		);
 	});
