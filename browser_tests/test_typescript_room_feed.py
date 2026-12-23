@@ -9,15 +9,9 @@ import httpx2 as httpx
 import pytest
 from test_typescript_room_ops import answer, copy_db, member, op
 
-from conftest import TestServer, TypeScriptTestServer
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
-
-
-@pytest.fixture(autouse=True)
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Build and select the TypeScript backend")
 
 
 def feed(client: httpx.Client, room: str, since: int) -> dict[str, Any]:
@@ -43,7 +37,7 @@ def add_item(client: httpx.Client, room: str, list_uid: str, name: str) -> str:
     ]
 
 
-def test_room_feed_from_real_writes(server: TypeScriptTestServer) -> None:
+def test_room_feed_from_real_writes(server: TestServer) -> None:
     # ReadFullRoom, ReadRoomDelta, FeedAndCursorAgree.
     slug = server.room_slug
     room = f"/api/v1/rooms/{slug}"
@@ -115,7 +109,7 @@ def test_room_feed_from_real_writes(server: TypeScriptTestServer) -> None:
         assert recovered["items"] == recovered["lists"] == recovered["deletions"] == []
 
 
-def test_room_feed_access_and_query(server: TypeScriptTestServer) -> None:
+def test_room_feed_access_and_query(server: TestServer) -> None:
     # RoomChanges is only available to a current session of this room.
     slug = server.room_slug
     room = f"/api/v1/rooms/{slug}"
@@ -160,7 +154,7 @@ def test_room_feed_access_and_query(server: TypeScriptTestServer) -> None:
 
 
 def test_pruned_prefix_recovers_without_moving_the_cursor(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # An old cursor gets a full snapshot; at the floor, a delta is enough.
     room = f"/api/v1/rooms/{server.room_slug}"
@@ -211,10 +205,10 @@ def test_pruned_prefix_recovers_without_moving_the_cursor(
 
 def test_sync_reads_on_the_same_existing_data(tmp_path: Path) -> None:
     """Compare a few room reads, not the servers or their whole API."""
-    for directory in (tmp_path / "python", tmp_path / "bun"):
+    for directory in (tmp_path / "original", tmp_path / "bun"):
         directory.mkdir()
-    reference = TestServer(tmp_path / "python")
-    bun = TypeScriptTestServer(tmp_path / "bun")
+    reference = TestServer(tmp_path / "original")
+    bun = TestServer(tmp_path / "bun")
     try:
         reference.start()
         room = f"/api/v1/rooms/{reference.room_slug}"

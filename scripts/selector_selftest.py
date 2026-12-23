@@ -25,7 +25,7 @@ class SelectorTests(unittest.TestCase):
             *SCRIPTS.values(),
             *REMINDER_TESTS,
             *THEME_TESTS,
-            "src/reminders/rules.py",
+            "frontend/src/lib/server/reminder-rules.ts",
             "frontend/src/lib/ui/theme.ts",
             "docs/testing.md",
             "docs/background/note.md",
@@ -39,13 +39,13 @@ class SelectorTests(unittest.TestCase):
 
     def test_local_script(self) -> None:
         self.assertEqual(
-            self.mode("scripts/deploy_backup.py")[:2],
-            ("selected", [SCRIPTS["scripts/deploy_backup.py"]]),
+            self.mode("frontend/scripts/deploy-backup.ts")[:2],
+            ("selected", [SCRIPTS["frontend/scripts/deploy-backup.ts"]]),
         )
 
     def test_ui_reminder_union(self) -> None:
         mode, tests, _ = self.mode(
-            "frontend/src/lib/ui/theme.ts", "src/reminders/rules.py"
+            "frontend/src/lib/ui/theme.ts", "frontend/src/lib/server/reminder-rules.ts"
         )
         self.assertEqual(mode, "selected")
         self.assertEqual(tests, sorted(set(THEME_TESTS + REMINDER_TESTS)))
@@ -69,11 +69,14 @@ class SelectorTests(unittest.TestCase):
             target.touch()
             with self.subTest(path=path):
                 self.assertEqual(self.mode(path)[0], "full")
-                self.assertEqual(self.mode("scripts/deploy_backup.py", path)[0], "full")
+                self.assertEqual(
+                    self.mode("frontend/scripts/deploy-backup.ts", path)[0], "full"
+                )
 
     def test_test_and_prose(self) -> None:
         self.assertEqual(
-            self.mode("tests/test_deploy_backup.py")[1], ["tests/test_deploy_backup.py"]
+            self.mode("tests/test_seed_test_data.py")[1],
+            ["tests/test_seed_test_data.py"],
         )
         self.assertEqual(self.mode("docs/background/note.md")[:2], ("selected", []))
         self.assertEqual(
@@ -83,14 +86,17 @@ class SelectorTests(unittest.TestCase):
     def test_status_and_unsafe(self) -> None:
         for status in ["A", "D", "R", "C", "?"]:
             self.assertEqual(
-                select([(status, "scripts/deploy_backup.py")], self.root)[0], "full"
+                select([(status, "frontend/scripts/deploy-backup.ts")], self.root)[0],
+                "full",
             )
         for path in ["../outside", "/absolute", "missing", "bad\nname"]:
             self.assertEqual(self.mode(path)[0], "full")
 
     def test_missing_mapping(self) -> None:
         (self.root / REMINDER_TESTS[0]).unlink()
-        self.assertEqual(self.mode("src/reminders/rules.py")[0], "full")
+        self.assertEqual(
+            self.mode("frontend/src/lib/server/reminder-rules.ts")[0], "full"
+        )
 
     def test_empty(self) -> None:
         self.assertEqual(select([], self.root)[0], "empty")

@@ -18,15 +18,9 @@ from test_typescript_room_access import (
 from test_typescript_room_feed import add_item, apply, create_list, feed
 from test_typescript_room_ops import answer, copy_db, member, op
 
-from conftest import TestServer, TypeScriptTestServer
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
-
-
-@pytest.fixture(autouse=True)
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Run with --browser-backend typescript after bun run build:ts")
 
 
 def share_link_path(room: str, uid: str) -> str:
@@ -52,7 +46,7 @@ def create_other_room(server: TestServer) -> str:
 
 
 def test_feed_exposes_one_list_and_only_current_room_navigation(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # ShareLink fields, ReadSharedList and PublicList actor and scoping.
     slug = server.room_slug
@@ -123,7 +117,7 @@ def test_feed_exposes_one_list_and_only_current_room_navigation(
             )
 
 
-def test_room_link_controls_and_rotation(server: TypeScriptTestServer) -> None:
+def test_room_link_controls_and_rotation(server: TestServer) -> None:
     # ReadCurrentLink, RotateLink, RoomShareControls and revocation before replay.
     room = f"/api/v1/rooms/{server.room_slug}"
     with member(server) as owner, client_for(server.url) as visitor:
@@ -202,7 +196,7 @@ def test_room_link_controls_and_rotation(server: TypeScriptTestServer) -> None:
 
 
 def test_share_cursor_ignores_other_lists_and_keeps_deletion_floor(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     room = f"/api/v1/rooms/{server.room_slug}"
     with member(server) as owner, client_for(server.url) as visitor:
@@ -271,7 +265,7 @@ def test_share_cursor_ignores_other_lists_and_keeps_deletion_floor(
 
 
 def test_replay_across_room_and_share_requires_matching_list_and_room(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # ApplyOnce: exact saved answer in both directions; no disclosure outside its scope.
     room = f"/api/v1/rooms/{server.room_slug}"
@@ -323,7 +317,7 @@ def test_replay_across_room_and_share_requires_matching_list_and_room(
 
 @pytest.mark.parametrize("target", ["missing-list", "sibling-list", "in-scope-list"])
 def test_share_first_business_refusal_replay_scope(
-    server: TypeScriptTestServer, target: str
+    server: TestServer, target: str
 ) -> None:
     # Grouped R1 regression. No in-scope list means a stored refusal, but no share replay.
     room = f"/api/v1/rooms/{server.room_slug}"
@@ -360,7 +354,7 @@ def test_share_first_business_refusal_replay_scope(
 
 @pytest.mark.parametrize("target", ["sibling-list", "in-scope-list"])
 def test_share_checks_list_scope_before_item_uid_collision(
-    server: TypeScriptTestServer, target: str
+    server: TestServer, target: str
 ) -> None:
     room = f"/api/v1/rooms/{server.room_slug}"
     with member(server) as owner, client_for(server.url) as visitor:
@@ -388,7 +382,7 @@ def test_share_checks_list_scope_before_item_uid_collision(
         assert server.query("SELECT name FROM items") == [("Existing",)]
 
 
-def test_share_request_errors_do_not_consume_ids(server: TypeScriptTestServer) -> None:
+def test_share_request_errors_do_not_consume_ids(server: TestServer) -> None:
     room = f"/api/v1/rooms/{server.room_slug}"
     with member(server) as owner, client_for(server.url) as visitor:
         list_uid = create_list(owner, room)["result"]["list_uid"]
@@ -425,9 +419,7 @@ def test_share_request_errors_do_not_consume_ids(server: TypeScriptTestServer) -
 
 
 @pytest.mark.parametrize("delete", ["list", "room"])
-def test_deletion_revokes_share_before_replay(
-    server: TypeScriptTestServer, delete: str
-) -> None:
+def test_deletion_revokes_share_before_replay(server: TestServer, delete: str) -> None:
     room = f"/api/v1/rooms/{server.room_slug}"
     with member(server) as owner, client_for(server.url) as visitor:
         list_uid = create_list(owner, room)["result"]["list_uid"]
@@ -452,7 +444,7 @@ def test_deletion_revokes_share_before_replay(
 
 
 def test_share_tag_and_visibility_ops_use_list_scope(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # Combined .11 + .12 gate: real dispatcher, feed and replay, with no stubs.
     room = f"/api/v1/rooms/{server.room_slug}"
@@ -509,11 +501,11 @@ def test_share_tag_and_visibility_ops_use_list_scope(
 
 
 def test_existing_token_works_but_legacy_answer_does_not_replay(tmp_path: Path) -> None:
-    # Python creates the legacy data only. Check Bun behavior against the spec.
-    for name in ("python", "bun"):
+    # Older releases stored bare 64-character hashes.
+    for name in ("original", "bun"):
         (tmp_path / name).mkdir()
-    reference = TestServer(tmp_path / "python")
-    bun = TypeScriptTestServer(tmp_path / "bun")
+    reference = TestServer(tmp_path / "original")
+    bun = TestServer(tmp_path / "bun")
     try:
         reference.start()
         room = f"/api/v1/rooms/{reference.room_slug}"
@@ -526,6 +518,8 @@ def test_existing_token_works_but_legacy_answer_does_not_replay(tmp_path: Path) 
             )
             assert answer(owner, f"{room}/ops", legacy)["status"] == "applied"
         copy_db(reference, bun)
+        with storage(bun) as db:
+            db.execute("UPDATE processed_ops SET request_hash=substr(request_hash,-64)")
         bun.start()
         with member(bun) as owner, client_for(bun.url) as visitor:
             assert share_path(owner, room, list_uid) == share

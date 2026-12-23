@@ -11,15 +11,14 @@ from test_typescript_room_feed import (
     create_list,
     feed,
 )
-from test_typescript_room_feed import typescript_only as typescript_only
 from test_typescript_room_ops import answer, member, op, reused
 
-from conftest import TypeScriptTestServer
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
 
 
-def test_tag_name_limits_and_business_refusals(server: TypeScriptTestServer) -> None:
+def test_tag_name_limits_and_business_refusals(server: TestServer) -> None:
     # AddListTag, RenameListTag, SetListTagColor, BusinessRefusals, ApplyOnce.
     room = f"/api/v1/rooms/{server.room_slug}"
     path = f"{room}/ops"
@@ -92,7 +91,7 @@ def test_tag_name_limits_and_business_refusals(server: TypeScriptTestServer) -> 
         ]
 
 
-def test_tag_bulk_edits_assignment_and_versions(server: TypeScriptTestServer) -> None:
+def test_tag_bulk_edits_assignment_and_versions(server: TestServer) -> None:
     # ChangeOrUndo, RowVersionCheck, RenameListTag, RemoveListTag, ChangeTagSelection.
     room = f"/api/v1/rooms/{server.room_slug}"
     path = f"{room}/ops"
@@ -185,7 +184,7 @@ def test_tag_bulk_edits_assignment_and_versions(server: TypeScriptTestServer) ->
 
 
 def test_new_tag_starts_empty_with_legacy_assignments(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # AddListTag. Simulate a database where Python removed Market but left assignments.
     room = f"/api/v1/rooms/{server.room_slug}"
@@ -241,7 +240,7 @@ def test_new_tag_starts_empty_with_legacy_assignments(
         }
 
 
-def test_tag_toggle_replay_and_retention(server: TypeScriptTestServer) -> None:
+def test_tag_toggle_replay_and_retention(server: TestServer) -> None:
     # SetItemTag, ChangeOrUndo, ApplyOnce, AnswerRetention.
     room = f"/api/v1/rooms/{server.room_slug}"
     path = f"{room}/ops"
@@ -284,7 +283,7 @@ def test_tag_toggle_replay_and_retention(server: TypeScriptTestServer) -> None:
 
 
 def test_visibility_merges_settings_without_filtering_feed(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # ChangeCheckedVisibility, CheckedVisibility, RowVersionCheck.
     room = f"/api/v1/rooms/{server.room_slug}"

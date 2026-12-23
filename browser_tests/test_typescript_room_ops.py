@@ -3,22 +3,15 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
-from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import httpx2 as httpx
 import pytest
 
-from conftest import TestServer, TypeScriptTestServer
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
-
-
-@pytest.fixture(autouse=True)
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Build and select the TypeScript backend")
 
 
 @contextmanager
@@ -57,78 +50,37 @@ def copy_db(source: TestServer, target: TestServer) -> None:
         original.backup(copy)
 
 
-def test_python_carryover_and_rollback(tmp_path: Path) -> None:
+def test_legacy_answer_is_not_replayed_and_expired_rows_are_pruned(
+    server: TestServer,
+) -> None:
     # obligation: rule-success.ReplaySameOp
     # obligation: rule-success.RefuseReusedOpId
-    for sub in ("python", "bun", "rollback"):
-        (tmp_path / sub).mkdir()
-    reference, bun, rollback = (
-        TestServer(tmp_path / "python"),
-        TypeScriptTestServer(tmp_path / "bun"),
-        TestServer(tmp_path / "rollback"),
-    )
-    try:
-        reference.start()
-        path = f"/api/v1/rooms/{reference.room_slug}/ops"
-        legacy = op("room.rename", name="Kitchen")
-        with member(reference) as client:
-            response = answer(client, path, legacy)
-            assert response["status"] == "applied"
-            assert answer(client, path, dict(reversed(legacy.items()))) == response
-            # Python erased the spelling of even the only required UUID.
-            assert (
-                answer(
-                    client, path, legacy | {"op_id": legacy["op_id"].replace("-", "")}
-                )
-                == response
-            )
-        copy_db(reference, bun)
-        with closing(sqlite3.connect(bun.database)) as db, db:
-            db.execute(
-                "INSERT INTO processed_ops(op_id, room_id, request_hash,response_json,created_at) SELECT ?,room_id,request_hash,response_json,'2000-01-01' FROM processed_ops",
-                (str(uuid4()),),
-            )
-        bun.start()
-        old_rows = reference.query("SELECT * FROM processed_ops")
-        assert bun.query("SELECT * FROM processed_ops") == old_rows
-        with member(bun) as client:
-            reused(client, path, legacy)
-            assert bun.query("SELECT * FROM processed_ops") == old_rows
-            # Small common-case reference: both apply and replay without another rename.
-            new = op("room.rename", name="Pantry")
-            with member(reference) as py:
-                expected = answer(py, path, new)
-                assert answer(py, path, new) == expected
-            assert answer(client, path, new) == expected
-            assert answer(client, path, new) == expected
-            reused(client, path, new | {"op_id": new["op_id"].replace("-", "")})
-            create = answer(client, path, op("list.create", name="L"))
-            list_uid = create["result"]["list_uid"]
-            item = answer(client, path, op("item.add", name="x", list_uid=list_uid))
-            delta = op(
-                "item.quantity_delta",
-                list_uid=list_uid,
-                item_uid=item["result"]["item_uid"],
-                delta=4,
-            )
-            assert answer(client, path, delta)["status"] == "applied"
-        copy_db(bun, rollback)
-        rollback.start()
-        with member(rollback) as client:
-            reused(client, path, delta)
-            assert rollback.query("SELECT quantity FROM items") == [(5,)]
-        assert rollback.query(
-            "SELECT * FROM processed_ops ORDER BY op_id"
-        ) == bun.query("SELECT * FROM processed_ops ORDER BY op_id")
-    finally:
-        rollback.stop()
-        bun.stop()
-        reference.stop()
+    path = f"/api/v1/rooms/{server.room_slug}/ops"
+    legacy = op("room.rename", name="Kitchen")
+    with closing(sqlite3.connect(server.database)) as db, db:
+        db.execute(
+            "INSERT INTO processed_ops(op_id,room_id,request_hash,response_json) SELECT ?,id,?,'{}' FROM rooms",
+            (legacy["op_id"], "0" * 64),
+        )
+        db.execute(
+            "INSERT INTO processed_ops(op_id,room_id,request_hash,response_json,created_at) SELECT ?,id,'old','{}','2000-01-01' FROM rooms",
+            (str(uuid4()),),
+        )
+    server.restart()
+    assert server.query("SELECT op_id FROM processed_ops") == [(legacy["op_id"],)]
+    with member(server) as client:
+        reused(client, path, legacy)
+        assert server.query("SELECT name FROM rooms") == [("Home",)]
+        new = op("room.rename", name="Pantry")
+        expected = answer(client, path, new)
+        assert expected["status"] == "applied"
+        assert answer(client, path, dict(reversed(new.items()))) == expected
+        reused(client, path, new | {"op_id": new["op_id"].replace("-", "")})
 
 
 @pytest.mark.parametrize("version", [None, "17.0.0"])
 def test_unsupported_name_key_version_stops_before_writes(
-    server: TypeScriptTestServer, version: str | None
+    server: TestServer, version: str | None
 ) -> None:
     server.stop()
     with closing(sqlite3.connect(server.database)) as db, db:
@@ -148,7 +100,7 @@ def test_unsupported_name_key_version_stops_before_writes(
     assert server.query("SELECT * FROM processed_ops") == stored
 
 
-def test_item_changes_and_exact_sent_fields(server: TypeScriptTestServer) -> None:
+def test_item_changes_and_exact_sent_fields(server: TestServer) -> None:
     # obligation: rule-success.FirstOp
     # obligation: rule-entity-creation.FirstOp.1
     path = f"/api/v1/rooms/{server.room_slug}/ops"

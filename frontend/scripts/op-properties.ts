@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { createTestDatabase } from './test-database';
 import fc from 'fast-check';
 import { Effect, TestClock, TestContext } from 'effect';
 import { maintainOpAnswers } from '../src/lib/server/op-retention';
@@ -13,16 +12,11 @@ import { prepareOp, submitOpInTransaction } from '../src/lib/server/room-ops';
 import type { Scope } from '../src/lib/server/op-domain';
 import { runtime } from '../src/lib/server/runtime';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'listr-ops-'));
 process.env.DB_PATH = join(dir, 'test.sqlite');
 process.env.APP_PASSWORD = 'disposable';
 try {
-	execFileSync(
-		'uv',
-		['run', 'python', '-c', 'from database_setup import open_database; open_database()'],
-		{ cwd: root, env: { ...process.env, PYTHONPATH: resolve(root, 'src') } }
-	);
+	createTestDatabase(process.env.DB_PATH, process.env.APP_PASSWORD, 4);
 	const sql = await runtime.runPromise(SqliteClient.SqliteClient);
 	const [room] = await runtime.runPromise(sql<{ id: number }>`SELECT id FROM rooms`);
 	const scope = { roomId: room.id };

@@ -13,41 +13,8 @@ SMOKE_BODIES = frozenset(
     }
 )
 
-# File layers from lr-005.1.1, integration 6d4b0dcb. Unknown Python files
-# receive the conservative rules/service label, never exclusion from a run.
-DATABASE_FILES = frozenset(
-    {
-        "test_database_crud.py",
-        "test_database_setup.py",
-        "test_field_rules_migration.py",
-        "test_item_name_capitalization_migration.py",
-        "test_migrations.py",
-        "test_offline_schema_migration.py",
-        "test_positive_visibility_migration.py",
-        "test_reminders_identity_migration.py",
-        "test_tag_settings_migration.py",
-        "test_write_atomicity_cross_path.py",
-    }
-)
-TOOL_FILES = frozenset(
-    {
-        "test_deploy_backup.py",
-        "test_docs_site_build.py",
-        "test_healthz.py",
-        "test_seed_test_data.py",
-        "test_serve_svelte_local.py",
-        "test_server_shutdown.py",
-    }
-)
-
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption(
-        "--browser-backend",
-        choices=("python", "typescript"),
-        default="python",
-        help="Server for desktop and Android browser tests (default: python)",
-    )
     parser.addoption(
         "--tier-engine",
         choices=["chromium", "cross-engine"],
@@ -68,15 +35,7 @@ def pytest_collection_modifyitems(
         suite = relative.parts[0]
         labels = ["tier_full"]
         if suite == "tests":
-            labels += ["tier_fast", "layer_python"]
-            if relative.name.startswith("test_api_"):
-                labels.append("layer_api")
-            elif relative.name in DATABASE_FILES:
-                labels.append("layer_database")
-            elif relative.name in TOOL_FILES:
-                labels.append("layer_tool")
-            else:
-                labels.append("layer_service")
+            labels += ["tier_fast", "layer_python", "layer_tool"]
         elif suite == "browser_tests":
             labels.append("layer_browser")
             if getattr(item, "originalname", None) in SMOKE_BODIES:

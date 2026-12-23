@@ -4,16 +4,12 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = [
-    "bcrypt>=5.0.0",
-    "fastapi>=0.135.0",
-    "python-dotenv>=1.2.2",
-    "tzdata>=2026.6",
-    "uvicorn[standard]>=0.30.0",
-]
+dependencies = []
 
 [dependency-groups]
 dev = [
+    "bcrypt>=5.0.0",
+    "python-dotenv>=1.2.2",
     "pytest>=9.0.3",
     "ruff>=0.15.10",
     "ty>=0.0.63",
@@ -26,7 +22,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "scripts", "tests"]
+pythonpath = ["scripts", "tests"]
 addopts = "-n 8"
 markers = [
     "tier_fast: Python feedback suite (not a measured per-test speed promise)",
@@ -34,9 +30,6 @@ markers = [
     "tier_core: approved daily browser journeys, including smoke; not a deploy gate",
     "tier_full: every collected pytest case, including Android when requested",
     "layer_python: Python tests",
-    "layer_api: API tests",
-    "layer_database: database and migration tests",
-    "layer_service: Python rules and services",
     "layer_tool: process and tool tests",
     "layer_browser: real desktop-browser tests",
     "layer_android: Android emulator tests",
@@ -66,5 +59,8 @@ select = [
 [tool.ruff.format]
 preview = false
 
+[tool.ty.environment]
+extra-paths = ["scripts", "tests"]
+
 [tool.ty.src]
-include = ["src"]
+include = ["scripts", "tests"]

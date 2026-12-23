@@ -5,8 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 from svelte_app import PHONE, add_item, create_list, item_names, sign_in
-
-from api.version import API_VERSION
+from wire import API_VERSION
 
 # A version this build does not expect.
 OTHER_VERSION = str(API_VERSION + 1)

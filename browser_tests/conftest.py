@@ -5,14 +5,11 @@ import os
 import shutil
 import sqlite3
 import subprocess
-import sys
 import time
 import uuid
 from contextlib import closing
-from http.client import HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
 
 import pytest
 from playwright.sync_api import Page, sync_playwright
@@ -61,10 +58,6 @@ class TestServer(AppServer):
 
     _home_hash: str | None = None
 
-
-class TypeScriptTestServer(TestServer):
-    """Run the Bun build on the same disposable SQLite schema as Python tests."""
-
     def __init__(self, directory: Path, entry: Path = TS_ENTRY) -> None:
         bun = shutil.which("bun")
         if bun is None or not entry.is_file():
@@ -81,36 +74,22 @@ class TypeScriptTestServer(TestServer):
             LISTR_TS_ORIGIN=self.url,
             LISTR_TS_SHUTDOWN_TIMEOUT="1",
             LISTR_TS_SOCKET_PATH="",
-            DB_BACKUP_PATH=str(directory / "app-test-pre-migration.db"),
         )
 
     def start(self) -> None:
-        # Use the existing schema setup only. No Python server or API proxy.
         if not self.database.exists():
             subprocess.run(
                 [
-                    sys.executable,
-                    "-c",
-                    "from database_setup import open_database; open_database()",
+                    "bun",
+                    "--no-env-file",
+                    str(FRONTEND / "scripts/test-database.ts"),
+                    "--browser",
                 ],
                 cwd=self.directory,
                 env=self.env,
                 check=True,
             )
         super().start()
-
-    def _answers(self) -> bool:
-        try:
-            with urlopen(f"{self.url}/healthz", timeout=1) as response:
-                return response.status == 200
-        except (OSError, HTTPException):
-            return False
-
-
-def make_test_server(config: pytest.Config, directory: Path) -> TestServer:
-    if config.getoption("--browser-backend") == "typescript":
-        return TypeScriptTestServer(directory)
-    return TestServer(directory)
 
 
 # Not test data: SQLite's ID counters and the item-name key version.
@@ -122,9 +101,9 @@ def _assert_no_traceback(log: str) -> None:
 
 
 @pytest.fixture(scope="session")
-def shared_server(pytestconfig, tmp_path_factory):
+def shared_server(tmp_path_factory):
     """One app server for all tests of this pytest-xdist worker."""
-    server = make_test_server(pytestconfig, tmp_path_factory.mktemp("shared-server"))
+    server = TestServer(tmp_path_factory.mktemp("shared-server"))
     try:
         server.start()
         yield server
@@ -141,7 +120,7 @@ def server(request, tmp_path):
     no earlier test has used, asks for its own with `@pytest.mark.own_server`.
     """
     if request.node.get_closest_marker("own_server") is not None:
-        server = make_test_server(request.config, tmp_path)
+        server = TestServer(tmp_path)
         try:
             server.start()
             yield server
@@ -394,10 +373,12 @@ class BrowserSessions:
 
 # Svelte frontend ------------------------------------------------------------
 
-BUILD_INDEX = FRONTEND / "build" / "index.html"
+BUILD_INDEX = TS_ENTRY
 BUILD_INPUTS = (
     "src",
     "static",
+    "install",
+    "patches",
     "package.json",
     "bun.lock",
     "vite.config.ts",
@@ -422,9 +403,9 @@ def _svelte_build_is_current() -> bool:
     )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="session", autouse=True)
 def svelte_build(tmp_path_factory):
-    """Make sure frontend/build matches frontend/src; build it if needed.
+    """Make sure frontend/build-ts matches frontend/src; build it if needed.
 
     The test servers serve the app only if the build exists when they start.
     """
@@ -440,11 +421,11 @@ def svelte_build(tmp_path_factory):
         if bun is None:
             pytest.fail(
                 "The Svelte build is missing or older than frontend/src, and Bun "
-                "is not on PATH. Run `bun run build` in frontend/ first."
+                "is not on PATH. Run `bun run build:ts` in frontend/ first."
             )
-        print("Building the Svelte frontend (bun run build)")
+        print("Building the Svelte frontend (bun run build:ts)")
         result = subprocess.run(
-            [bun, "run", "build"],
+            [bun, "run", "build:ts"],
             cwd=FRONTEND,
             capture_output=True,
             text=True,
@@ -452,17 +433,15 @@ def svelte_build(tmp_path_factory):
         )
         if result.returncode != 0 or not BUILD_INDEX.is_file():
             pytest.fail(
-                "`bun run build` failed in frontend/:\n" + result.stdout + result.stderr
+                "`bun run build:ts` failed in frontend/:\n"
+                + result.stdout
+                + result.stderr
             )
 
 
 @pytest.fixture
-def svelte_assets(request) -> Path:
-    """The client files served by the selected build."""
-    if request.config.getoption("--browser-backend") == "typescript":
-        return TS_ENTRY.parent / "client"
-    request.getfixturevalue("svelte_build")
-    return BUILD_INDEX.parent
+def svelte_assets() -> Path:
+    return TS_ENTRY.parent / "client"
 
 
 @pytest.fixture

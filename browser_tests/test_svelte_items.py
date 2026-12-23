@@ -18,8 +18,7 @@ from svelte_app import (
     sign_in,
     wait_until,
 )
-
-from item_names import item_name_key
+from wire import item_name_key
 
 
 def test_edit_item_gives_name_and_notes_room_on_a_phone(

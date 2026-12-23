@@ -3,20 +3,14 @@
 import shutil
 import sqlite3
 from contextlib import closing
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin
 
 import httpx2 as httpx
 import pytest
 
-from conftest import ROOT, TS_ENTRY, TypeScriptTestServer
-
-pytestmark = pytest.mark.usefixtures("typescript_only")
-
-
-@pytest.fixture
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Run with --browser-backend typescript after bun run build:ts")
+from conftest import ROOT, TS_ENTRY, TestServer
 
 
 @pytest.fixture
@@ -207,7 +201,7 @@ def test_missing_worker_is_not_html(tmp_path: Path) -> None:
     (assets / "service-worker.js").unlink()
     missing_chunk = next((assets / "_app" / "immutable" / "entry").glob("app.*.js"))
     missing_chunk.unlink()
-    server = TypeScriptTestServer(tmp_path, entry=build / "index.js")
+    server = TestServer(tmp_path, entry=build / "index.js")
     try:
         server.start()
         for method in ("GET", "HEAD"):
@@ -244,3 +238,40 @@ def test_health_checks_the_database_and_never_returns_app_html(client, server) -
         db.execute("ALTER TABLE rooms RENAME TO rooms_unavailable")
     check(503, False)
     assert client.head("/healthz").status_code == 405
+
+
+class ShellHead(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_head = False
+        self.icons: list[str | None] = []
+        self.capable: list[str | None] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "head":
+            self.in_head = True
+        if not self.in_head:
+            return
+        if tag == "link" and "apple-touch-icon" in (values.get("rel") or "").split():
+            self.icons.append(values.get("href"))
+        if tag == "meta" and values.get("name") == "apple-mobile-web-app-capable":
+            self.capable.append(values.get("content"))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self.in_head = False
+
+
+def test_built_shell_declares_home_screen_icon(client: httpx.Client) -> None:
+    head = ShellHead()
+    head.feed(client.get("/room/home-ab12cd").text)
+    assert len(head.icons) == 1
+    assert head.icons[0]
+    icon_url = urljoin("https://testserver/room/home-ab12cd", head.icons[0])
+    assert icon_url == "https://testserver/static/icons/apple-touch-icon.png"
+    assert head.capable == ["yes"]
+    response = client.get("/static/icons/apple-touch-icon.png")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content.startswith(b"\x89PNG\r\n\x1a\n")

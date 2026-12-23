@@ -244,7 +244,7 @@ def main() -> None:
     labels.pytest_collection_modifyitems(config, items)
     assert [i.callspec.params["browser"] for i in items] == ["firefox", "webkit"]
     assert len(removed) == 2
-    python_item = [Item("tests", "test_api_basics.py")]
+    python_item = [Item("tests", "test_seed_test_data.py")]
     labels.pytest_collection_modifyitems(config, python_item)
     assert len(python_item) == 1  # The engine option never cuts other suites.
     config.getoption = lambda name: None
@@ -257,12 +257,7 @@ def main() -> None:
     android = [Item("android_tests", "test_android_chrome.py")]
     labels.pytest_collection_modifyitems(config, android)
     assert {"tier_full", "layer_android"} <= set(android[0].marks)
-    layers = {
-        "test_api_basics.py": "layer_api",
-        "test_migrations.py": "layer_database",
-        "test_healthz.py": "layer_tool",
-        "test_unknown.py": "layer_service",
-    }
+    layers = {"test_seed_test_data.py": "layer_tool", "test_unknown.py": "layer_tool"}
     items = [Item("tests", name) for name in layers]
     labels.pytest_collection_modifyitems(config, items)
     for item, layer in zip(items, layers.values(), strict=True):

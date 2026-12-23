@@ -30,8 +30,7 @@ from svelte_app import (
     view_offline,
     wait_until,
 )
-
-from api.version import API_VERSION
+from wire import API_VERSION
 
 OTHER_VERSION = str(API_VERSION + 1)
 API_ROUTES = re.compile(r".*/api/v1/(?!.*/events).*")

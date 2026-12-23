@@ -1,9 +1,9 @@
-import baseManifest from '../../../../src/static/manifest.json';
-import appleTouch from '../../../../src/static/icons/apple-touch-icon.png?inline';
-import favicon16 from '../../../../src/static/icons/favicon-16.png?inline';
-import favicon32 from '../../../../src/static/icons/favicon-32.png?inline';
-import icon192 from '../../../../src/static/icons/icon-192.png?inline';
-import icon512 from '../../../../src/static/icons/icon-512.png?inline';
+import baseManifest from '../../../install/manifest.json';
+import appleTouch from '../../../install/icons/apple-touch-icon.png?inline';
+import favicon16 from '../../../install/icons/favicon-16.png?inline';
+import favicon32 from '../../../install/icons/favicon-32.png?inline';
+import icon192 from '../../../install/icons/icon-192.png?inline';
+import icon512 from '../../../install/icons/icon-512.png?inline';
 import killSwitch from './retired-worker.js?raw';
 
 const icons = new Map(

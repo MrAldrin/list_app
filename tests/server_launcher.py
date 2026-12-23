@@ -1,14 +1,12 @@
 """Start the app in a subprocess for tests. Does not import Playwright.
 
-Used by `tests/test_server_shutdown.py` and `browser_tests/conftest.py`. The
-test database and password are never the developer's own.
+The test database and password are never the developer's own.
 """
 
 import os
 import socket
 import sqlite3
 import subprocess
-import sys
 import time
 from collections.abc import Callable, Sequence
 from contextlib import closing
@@ -27,23 +25,6 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
-def uvicorn_command(port: int) -> list[str]:
-    """Run `main.app` with uvicorn and the same graceful shutdown timeout."""
-    return [
-        sys.executable,
-        "-u",
-        "-c",
-        "import uvicorn; import main; "
-        f"uvicorn.run(main.app, host='127.0.0.1', port={port}, "
-        "timeout_graceful_shutdown=main.SHUTDOWN_TIMEOUT_SECONDS)",
-    ]
-
-
-def main_command(port: int) -> list[str]:
-    """Run the real entry point, like `uv run src/main.py --port N`."""
-    return [sys.executable, "-u", str(ROOT / "src" / "main.py"), "--port", str(port)]
-
-
 class AppServer:
     """One app server in a subprocess, with its database and log in `directory`."""
 
@@ -53,7 +34,7 @@ class AppServer:
         self,
         directory: Path,
         *,
-        command: Callable[[int], Sequence[str]] = uvicorn_command,
+        command: Callable[[int], Sequence[str]],
         password: str | None = None,
     ):
         self.directory = directory
@@ -70,13 +51,10 @@ class AppServer:
             **os.environ,
             "DB_PATH": str(self.database),
             "APP_PASSWORD": self.password,
-            "APP_RELOAD": "false",
-            "PYTHON_DOTENV_DISABLED": "1",
-            "PYTHONPATH": str(ROOT / "src"),
         }
 
     def start(self) -> None:
-        """Start the server and wait until `/manifest.json` answers.
+        """Start the server and wait until `/healthz` answers.
 
         On early exit or timeout, stop the process and raise with the log.
         """
@@ -96,7 +74,7 @@ class AppServer:
     def _wait_until_ready(self) -> bool:
         deadline = time.monotonic() + START_TIMEOUT
         while time.monotonic() < deadline:
-            if self.process.poll() is not None:
+            if self.process is None or self.process.poll() is not None:
                 return False
             if self._answers():
                 return True
@@ -105,7 +83,7 @@ class AppServer:
 
     def _answers(self) -> bool:
         try:
-            with urlopen(f"{self.url}/manifest.json", timeout=1) as response:
+            with urlopen(f"{self.url}/healthz", timeout=1) as response:
                 return response.status == 200
         except (OSError, HTTPException):
             return False

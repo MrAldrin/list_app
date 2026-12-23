@@ -2,7 +2,7 @@ from pathlib import Path
 
 import cairosvg
 
-SVG_SOURCE = Path("src/static/icon.svg")
+SVG_SOURCE = Path("frontend/install/icon.svg")
 SIZES = {
     "favicon-16.png": 16,
     "favicon-32.png": 32,
@@ -16,7 +16,7 @@ def main() -> None:
     if not SVG_SOURCE.exists():
         raise FileNotFoundError(f"SVG source not found: {SVG_SOURCE}")
 
-    output_dir = Path("src/static/icons")
+    output_dir = Path("frontend/install/icons")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     for file_name, px in SIZES.items():

@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCK = "/home/hsa/.local/state/night-loop/list_app/browser.lock"
+LOCK = "/home/hsa/.local/state/night-loop/browser.lock flock /home/hsa/.local/state/night-loop/list_app/browser.lock"
 FULL = [
     "uv run pytest -q",
     "(cd frontend && bun run test)",
@@ -14,28 +14,26 @@ FULL = [
 ]
 # Explicit starting sets from lr-005.1.2. Unlisted areas stay full, not inferred.
 SCRIPTS = {
-    "scripts/deploy_backup.py": "tests/test_deploy_backup.py",
+    "frontend/scripts/deploy-backup.ts": "frontend/scripts/deploy-backup.test.ts",
+    "frontend/scripts/backup-snapshot.js": "frontend/scripts/deploy-backup.test.ts",
     "scripts/seed_test_data.py": "tests/test_seed_test_data.py",
     "scripts/serve_svelte_local.py": "tests/test_serve_svelte_local.py",
     "scripts/build_docs_site.py": "tests/test_docs_site_build.py",
 }
 REMINDER_SOURCES = {
-    f"src/reminders/{name}.py"
-    for name in ("due_schedule", "zoned_time", "rules", "policies", "preview")
+    f"frontend/src/lib/server/{name}.ts"
+    for name in (
+        "op-due",
+        "zoned-time",
+        "reminder-rules",
+        "reminder-policies",
+        "reminder-preview",
+    )
 }
 REMINDER_TESTS = [
-    f"tests/test_{name}.py"
-    for name in (
-        "reminders_zoned_time",
-        "reminders_rules",
-        "reminders_policies",
-        "reminders_preview",
-        "item_date",
-        "item_due_time",
-        "due_cycle_start",
-        "api_reminders",
-        "api_reminders_review",
-    )
+    "frontend/src/lib/server/reminders.test.ts",
+    "frontend/src/lib/server/operations.test.ts",
+    "browser_tests/test_typescript_reminders.py",
 ] + [
     f"browser_tests/test_svelte_{name}.py"
     for name in (

@@ -109,7 +109,7 @@ def test_build_frontend_uses_bun_script(monkeypatch) -> None:
     script.build_frontend()
     which.assert_called_once_with("bun")
     run.assert_called_once_with(
-        ["/tools/bun", "run", "build"], cwd=script.FRONTEND, check=False
+        ["/tools/bun", "run", "build:ts"], cwd=script.FRONTEND, check=False
     )
 
 
@@ -127,7 +127,7 @@ def test_build_frontend_reports_failure(monkeypatch) -> None:
     monkeypatch.setattr(
         script.subprocess, "run", Mock(return_value=SimpleNamespace(returncode=1))
     )
-    with pytest.raises(SystemExit, match="bun run build failed"):
+    with pytest.raises(SystemExit, match="bun run build:ts failed"):
         script.build_frontend()
 
 

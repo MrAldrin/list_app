@@ -6,7 +6,6 @@ never opens a room by itself.
 import re
 from collections.abc import Callable
 
-import pytest
 from playwright.sync_api import Page, expect
 from svelte_app import PHONE, admin_sign_in, app_url
 
@@ -126,7 +125,6 @@ def test_issue_create_room_and_revoke(svelte_server, open_session):
 def test_exhausted_invitation_label(
     svelte_server: TestServer,
     open_session: Callable[..., Page],
-    pytestconfig: pytest.Config,
 ) -> None:
     owner = open_session("admin", **PHONE)
     visitor = open_session("visitor", **PHONE)
@@ -142,12 +140,7 @@ def test_exhausted_invitation_label(
         assert created.status == 200
 
     owner.reload()
-    # The label is an approved difference for the TypeScript backend only.
-    label = (
-        "Inactive"
-        if pytestconfig.getoption("--browser-backend") == "typescript"
-        else "Active"
-    )
+    label = "Inactive"
     entry = owner.get_by_role("listitem").filter(
         has=owner.get_by_text(re.compile(rf"^Invitation #\d+: {label}$"))
     )

@@ -21,12 +21,16 @@ from test_typescript_room_access import (
     sign_in,
     storage,
 )
+from wire import (
+    PLAIN_LAST_ROOM_COOKIE,
+    issue_admin_token,
+    item_name_key,
+    plain_token_cookie_name,
+    register_sqlite_item_name_key,
+    token_hash,
+)
 
-from admin_access import issue_admin_token
-from conftest import TypeScriptTestServer
-from identifiers import token_hash
-from item_names import item_name_key, register_sqlite_item_name_key
-from room_cookies import PLAIN_LAST_ROOM_COOKIE, plain_token_cookie_name
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
 
@@ -36,12 +40,6 @@ INVITATIONS = "/api/v1/admin/invitations"
 COOKIE = "listapp-admin"
 SESSION_SECONDS = 30 * 60
 WEEK = 7 * 24 * 60 * 60
-
-
-@pytest.fixture(autouse=True)
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Run with --browser-backend typescript after bun run build:ts")
 
 
 def admin_sign_in(client: httpx.Client, password: str) -> str:
@@ -83,7 +81,7 @@ def issue(client: httpx.Client) -> tuple[int, str]:
 
 
 def test_admin_cookie_expiry_and_sign_out_scope(
-    server: TypeScriptTestServer, monkeypatch: pytest.MonkeyPatch
+    server: TestServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # obligation: entity-fields.AdminSession
     # obligation: derived.AdminSession.current
@@ -143,7 +141,7 @@ def test_admin_cookie_expiry_and_sign_out_scope(
 
 
 def test_https_admin_cookie_and_clear_use_only_https_name(tmp_path: Path) -> None:
-    server = TypeScriptTestServer(tmp_path)
+    server = TestServer(tmp_path)
     origin = "https://list.test"
     server.env["LISTR_TS_ORIGIN"] = origin
     try:
@@ -168,7 +166,7 @@ def test_https_admin_cookie_and_clear_use_only_https_name(tmp_path: Path) -> Non
 
 
 def test_admin_sign_in_has_a_separate_shared_limit(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-failure.SignInAsAdmin.1
     # obligation: rule-failure.SignInAsAdmin.2
@@ -191,7 +189,7 @@ def test_admin_sign_in_has_a_separate_shared_limit(
 
 
 def test_admin_checks_auth_before_bodies_and_targets(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-failure.ResetRoomPasswordAsAdmin.1
     # obligation: rule-failure.DeleteRoomAsAdmin.1
@@ -234,7 +232,7 @@ def test_admin_checks_auth_before_bodies_and_targets(
 
 
 def test_admin_creates_sorted_room_overview_without_room_access(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-success.CreateRoomAsAdmin
     # obligation: rule-failure.CreateRoomAsAdmin.2
@@ -271,7 +269,7 @@ def test_admin_creates_sorted_room_overview_without_room_access(
 
 
 def test_admin_reset_and_delete_reuse_room_lifecycle(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-success.ResetRoomPasswordAsAdmin
     # obligation: rule-failure.ResetRoomPasswordAsAdmin.2
@@ -354,7 +352,7 @@ def test_admin_reset_and_delete_reuse_room_lifecycle(
 
 
 def test_invitation_history_retention_and_public_errors(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: entity-fields.RoomInvitation
     # obligation: entity-optional.RoomInvitation.revoked_at
@@ -466,7 +464,7 @@ def test_invitation_history_retention_and_public_errors(
 
 
 def test_invitation_creation_is_atomic_and_stops_at_five(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: config-default.room_limit
     # obligation: rule-success.CreateRoomFromInvitation

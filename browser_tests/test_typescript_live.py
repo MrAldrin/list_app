@@ -1,6 +1,7 @@
 """Check room and share signals against the built server and disposable SQLite."""
 
 import json
+import signal
 import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
@@ -16,11 +17,10 @@ from test_typescript_room_access import (
     storage,
 )
 from test_typescript_room_feed import apply, create_list, feed
-from test_typescript_room_feed import typescript_only as typescript_only
 from test_typescript_room_ops import copy_db, member
 from test_typescript_share import share_link_path, share_path
 
-from conftest import TestServer, TypeScriptTestServer
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
 
@@ -49,7 +49,7 @@ def frames(response: httpx.Response) -> Iterator[tuple[str, Any]]:
 
 
 def test_stream_signals_match_the_feed_and_check_access(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     slug = server.room_slug
     room = f"/api/v1/rooms/{slug}"
@@ -114,7 +114,7 @@ def test_stream_signals_match_the_feed_and_check_access(
 
 
 def test_stream_slots_are_shared_and_returned_after_disconnect(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     room = f"/api/v1/rooms/{server.room_slug}"
     with (
@@ -153,10 +153,10 @@ def test_stream_slots_are_shared_and_returned_after_disconnect(
 
 def test_sync_signals_on_the_same_existing_data(tmp_path: Path) -> None:
     """Compare two signals and one delta per scope, not the whole servers."""
-    for sub in ("python", "bun"):
+    for sub in ("original", "bun"):
         (tmp_path / sub).mkdir()
-    reference = TestServer(tmp_path / "python")
-    bun = TypeScriptTestServer(tmp_path / "bun")
+    reference = TestServer(tmp_path / "original")
+    bun = TestServer(tmp_path / "bun")
     try:
         reference.start()
         room = f"/api/v1/rooms/{reference.room_slug}"
@@ -200,3 +200,29 @@ def test_sync_signals_on_the_same_existing_data(tmp_path: Path) -> None:
     finally:
         bun.stop()
         reference.stop()
+
+
+@pytest.mark.own_server
+def test_stopping_the_server_with_an_open_stream_is_quick(server: TestServer):
+    slug = server.room_slug
+    url = server.url
+    with httpx.Client(base_url=url, headers={"Origin": url}, timeout=5) as client:
+        login = client.post(
+            f"/api/v1/rooms/{slug}/session", json={"password": server.password}
+        )
+        assert login.status_code == 200, login.text
+        cookies = "; ".join(f"{name}={value}" for name, value in login.cookies.items())
+        with client.stream(
+            "GET", f"/api/v1/rooms/{slug}/events", headers={"Cookie": cookies}
+        ) as stream:
+            assert stream.status_code == 200
+            assert stream.headers["content-type"].startswith("text/event-stream")
+            lines = stream.iter_lines()
+            assert next(lines).startswith("event: seq")
+
+            started = time.monotonic()
+            server.process.send_signal(signal.SIGTERM)
+            server.process.wait(timeout=1 + 5)
+            elapsed = time.monotonic() - started
+
+    assert elapsed < 1 + 3

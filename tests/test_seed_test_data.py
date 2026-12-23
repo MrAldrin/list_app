@@ -1,16 +1,35 @@
 """The seed script fills a test database once with sample data."""
 
+import sqlite3
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
 import seed_test_data as script
 
-from database_setup import db
+
+@pytest.fixture
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[sqlite3.Connection]:
+    path = tmp_path / "seed.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    monkeypatch.setenv("APP_PASSWORD", "seed-test")
+    subprocess.run(
+        ["bun", "--no-env-file", str(script.DATABASE_TOOL), "--browser"], check=True
+    )
+    connection = sqlite3.connect(path)
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 
-def _count(table: str) -> int:
+def _count(db: sqlite3.Connection, table: str) -> int:
     return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
-def test_seed_adds_rooms_lists_and_items_once():
-    lists_before = _count("lists")
+def test_seed_adds_rooms_lists_and_items_once(db: sqlite3.Connection) -> None:
+    lists_before = _count(db, "lists")
 
     assert script.seed() is True
     sample_lists = sum(len(lists) for lists in script.SAMPLE_DATA.values())
@@ -19,15 +38,15 @@ def test_seed_adds_rooms_lists_and_items_once():
         for lists in script.SAMPLE_DATA.values()
         for spec in lists.values()
     )
-    assert _count("rooms") == 2
-    assert _count("lists") == lists_before + sample_lists
-    assert _count("items") == sample_items
+    assert _count(db, "rooms") == 2
+    assert _count(db, "lists") == lists_before + sample_lists
+    assert _count(db, "items") == sample_items
 
     assert script.seed() is False
-    assert _count("items") == sample_items
+    assert _count(db, "items") == sample_items
 
 
-def test_seed_sets_quantity_tags_and_checked():
+def test_seed_sets_quantity_tags_and_checked(db: sqlite3.Connection) -> None:
     script.seed()
     row = db.execute(
         "SELECT i.quantity, i.active_tags, i.done FROM items AS i "
@@ -43,7 +62,7 @@ def test_seed_sets_quantity_tags_and_checked():
     assert done == (1,)
 
 
-def test_seed_pins_fixed_room_codes_on_every_run():
+def test_seed_pins_fixed_room_codes_on_every_run(db: sqlite3.Connection) -> None:
     script.seed()
     codes = dict(db.execute("SELECT name, slug FROM rooms").fetchall())
     assert codes == {"Home": "home-test", "Cabin": "cabin-test"}
@@ -57,7 +76,7 @@ def test_seed_pins_fixed_room_codes_on_every_run():
     )
 
 
-def test_seed_dates_are_relative_to_today():
+def test_seed_dates_are_relative_to_today(db: sqlite3.Connection) -> None:
     from datetime import date
 
     script.seed(today=date(2026, 11, 3))
@@ -73,7 +92,7 @@ def test_seed_dates_are_relative_to_today():
     assert dates["call the plumber"] is None
 
 
-def test_seed_sets_add_counts_tag_colors_and_settings():
+def test_seed_sets_add_counts_tag_colors_and_settings(db: sqlite3.Connection) -> None:
     script.seed()
     cabin_list = (
         "SELECT {} FROM lists AS l JOIN rooms AS r ON r.id = l.room_id "

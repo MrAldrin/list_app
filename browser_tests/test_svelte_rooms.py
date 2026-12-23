@@ -14,8 +14,8 @@ from svelte_app import (
     sign_in,
     wait_until,
 )
+from wire import API_VERSION, API_VERSION_HEADER
 
-from api.version import API_VERSION, API_VERSION_HEADER
 from conftest import wait_for_api_idle
 
 

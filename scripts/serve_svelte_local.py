@@ -23,6 +23,8 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 TEST_DIR = Path.home() / ".local/share/list_app/svelte-phone-test"
@@ -158,12 +160,14 @@ def server_env(database: Path, base: dict[str, str]) -> dict[str, str]:
 
 
 def prepare_database(env: dict[str, str]) -> None:
-    """Create or migrate the test database the same way the app does."""
-    code = "import database_setup; database_setup.open_database()"
-    if subprocess.run(
-        [sys.executable, "-c", code], cwd=ROOT / "src", env=env, check=False
-    ).returncode:
-        sys.exit("Could not set up the test database.")
+    """Create only a missing disposable database. Never migrate an existing one."""
+    if not Path(env["DB_PATH"]).exists():
+        subprocess.run(
+            ["bun", "--no-env-file", str(FRONTEND / "scripts/test-database.ts")],
+            cwd=ROOT,
+            env=env,
+            check=True,
+        )
 
 
 def seed_database(env: dict[str, str]) -> None:
@@ -189,9 +193,9 @@ def build_frontend() -> None:
     bun = shutil.which("bun")
     if bun is None:
         sys.exit("Bun not found. Install Bun and Node 24 (see frontend/README.md).")
-    print("Building the Svelte app (bun run build)…", flush=True)
-    if subprocess.run([bun, "run", "build"], cwd=FRONTEND, check=False).returncode:
-        sys.exit("bun run build failed.")
+    print("Building the Svelte app (bun run build:ts)…", flush=True)
+    if subprocess.run([bun, "run", "build:ts"], cwd=FRONTEND, check=False).returncode:
+        sys.exit("bun run build:ts failed.")
 
 
 def main() -> None:
@@ -218,7 +222,7 @@ def main() -> None:
 
     if not args.skip_build:
         build_frontend()
-    if not (FRONTEND / "build" / "index.html").is_file():
+    if not (FRONTEND / "build-ts" / "index.js").is_file():
         sys.exit("No Svelte build found. Run without --skip-build.")
     if not (ROOT / ".env").exists():
         print("No .env found. See README.md#new-jj-workspace.", file=sys.stderr)
@@ -226,7 +230,22 @@ def main() -> None:
     database.parent.mkdir(parents=True, exist_ok=True)
     if args.fresh:
         remove_database(database)
-    env = server_env(database, dict(os.environ))
+    env = server_env(
+        database,
+        {
+            **{
+                key: value
+                for key, value in dotenv_values(ROOT / ".env").items()
+                if value is not None
+            },
+            **os.environ,
+        },
+    )
+    env.update(
+        LISTR_TS_HOST="0.0.0.0",
+        LISTR_TS_PORT=str(args.port),
+        LISTR_TS_PROTOCOL_HEADER="X-Forwarded-Proto",
+    )
     prepare_database(env)
     if args.seed:
         seed_database(env)
@@ -248,11 +267,8 @@ def main() -> None:
     print(f"On this laptop: http://localhost:{args.port}/")
     print("Stop with Ctrl+C.\n", flush=True)
 
-    main_py = str(ROOT / "src" / "main.py")
-    os.execve(
-        sys.executable,
-        [sys.executable, main_py, "--port", str(args.port)],
-        env,
+    os.execvpe(
+        "bun", ["bun", "--no-env-file", str(FRONTEND / "build-ts/index.js")], env
     )
 
 

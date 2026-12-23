@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 import pytest
 from playwright.sync_api import Browser, expect, sync_playwright
 
-from browser_tests.conftest import TestServer, TypeScriptTestServer, make_test_server
+from browser_tests.conftest import TestServer
 
 ADB = (
     Path(os.environ.get("ANDROID_HOME", str(Path.home() / "Android/Sdk")))
@@ -39,7 +39,7 @@ def adb(*args: str, timeout: int = 30) -> str:
 
 
 @pytest.fixture
-def android_server(tmp_path: Path, pytestconfig: pytest.Config) -> Iterator[TestServer]:
+def android_server(tmp_path: Path) -> Iterator[TestServer]:
     if not ADB.is_file():
         pytest.fail(f"Install Android platform-tools or set ANDROID_HOME: {ADB}")
     try:
@@ -52,11 +52,10 @@ def android_server(tmp_path: Path, pytestconfig: pytest.Config) -> Iterator[Test
 
     if adb("shell", "getprop", "ro.boot.qemu.avd_name") != "listapp_api35":
         pytest.fail("Use the dedicated listapp_api35 test AVD, not another emulator")
-    server = make_test_server(pytestconfig, tmp_path)
-    if isinstance(server, TypeScriptTestServer):
-        # Chrome sends localhost as its Origin through adb reverse. The Bun
-        # adapter checks it against this setting, not the host's bind address.
-        server.env["LISTR_TS_ORIGIN"] = server.url.replace("127.0.0.1", "localhost")
+    server = TestServer(tmp_path)
+    # Chrome sends localhost as its Origin through adb reverse. The Bun
+    # adapter checks it against this setting, not the host's bind address.
+    server.env["LISTR_TS_ORIGIN"] = server.url.replace("127.0.0.1", "localhost")
     server.start()
     port = f"tcp:{server.port}"
     try:

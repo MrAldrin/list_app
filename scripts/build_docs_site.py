@@ -15,7 +15,7 @@ import tomllib
 from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
-from typing import Iterator
+from typing import Iterator, cast
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,12 +71,12 @@ class PageLinks(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
-        if attributes.get("id"):
-            self.ids.add(attributes["id"])
-        if tag == "a" and attributes.get("name"):
-            self.ids.add(attributes["name"])
-        if tag == "a" and attributes.get("href"):
-            self.hrefs.append(attributes["href"])
+        if anchor := attributes.get("id"):
+            self.ids.add(anchor)
+        if tag == "a" and (name := attributes.get("name")):
+            self.ids.add(name)
+        if tag == "a" and (href := attributes.get("href")):
+            self.hrefs.append(href)
 
 
 def project_exclude_rules(project: dict[str, object]) -> set[str]:
@@ -86,7 +86,7 @@ def project_exclude_rules(project: dict[str, object]) -> set[str]:
     elif isinstance(configured, list) and all(
         isinstance(rule, str) for rule in configured
     ):
-        rules = configured
+        rules = cast(list[str], configured)
     else:
         raise ValueError("project.exclude_docs must be a string or list of patterns")
     return {rule.strip() for rule in rules if rule.strip()}

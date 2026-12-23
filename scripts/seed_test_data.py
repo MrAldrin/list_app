@@ -16,21 +16,19 @@ The room codes are set on every run. The sample data is added only once, while
 fresh database (`serve_svelte_local.py --fresh --seed`) on another day.
 """
 
-import sys
+import json
+import os
+import subprocess
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-import database_crud as crud
-from database_setup import db
+DATABASE_TOOL = (
+    Path(__file__).resolve().parents[1] / "frontend/scripts/test-database.ts"
+)
 
 SEED_ROOM = "Cabin"
 SEED_ROOM_PASSWORD = "cabin"
-
-# Fixed room codes, so a remembered room still opens after a new test database.
-ROOM_CODES = {"Home": "home-test", SEED_ROOM: "cabin-test"}
 
 
 class Item(NamedTuple):
@@ -209,80 +207,47 @@ def _iso_hours_ago(hours: int) -> str:
     return stamp.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def _room_id(name: str) -> int:
-    """The room's ID, creating it if it does not exist."""
-    with crud.transaction():
-        row = db.execute("SELECT id FROM rooms WHERE name = ?", (name,)).fetchone()
-    if row:
-        return row[0]
-    room_id, _slug = crud.create_room(name, SEED_ROOM_PASSWORD)
-    return room_id
-
-
-def _add_list(room_id: int, name: str, spec: ListSpec, today: date) -> None:
-    list_id, _slug, _created = crud.create_or_find_list_locked(name, room_id)
-    for tag in spec.tags:
-        crud.change_list_tag_locked(list_id, tag, add=True)
-    for tag, color in spec.colors:
-        crud.set_list_tag_color_locked(list_id, tag, color)
-    if spec.tag_mode != "multi":
-        crud.update_list_tag_settings_locked(list_id, mode=spec.tag_mode)
-    if spec.hide_done is not None:
-        mode, age_days, recent_count = spec.hide_done
-        crud.update_list_visibility_settings_locked(
-            list_id, mode=mode, age_days=age_days, recent_count=recent_count
-        )
-    for item in spec.items:
-        _status, item_id = crud.add_or_restore_item_locked(item.name, list_id)
-        due = (
-            None
-            if item.due_in_days is None
-            else (today + timedelta(days=item.due_in_days)).isoformat()
-        )
-        crud.update_item_details_locked(
-            item_id,
-            list_id,
-            item.name,
-            item.description,
-            item.quantity,
-            date_given=due is not None,
-            date=due,
-        )
-        for tag in item.tags:
-            crud.toggle_item_active_tag_locked(item_id, list_id, tag, active=True)
-        db.execute(
-            "UPDATE items SET add_count = ?, added_at = ? WHERE id = ?",
-            (item.add_count, _iso_hours_ago(item.added_hours_ago), item_id),
-        )
-        if item.checked:
-            crud.update_item_done_locked(item_id, list_id, True)
-
-
-def pin_room_codes() -> None:
-    """Give the sample rooms their fixed codes (`ROOM_CODES`), if they exist."""
-    with crud.transaction(write=True):
-        for name, code in ROOM_CODES.items():
-            db.execute(
-                "UPDATE rooms SET slug = ? WHERE name = ? AND slug != ?",
-                (code, name, code),
-            )
-
-
 def seed(today: date | None = None) -> bool:
-    """Add the sample data and pin the room codes; False if the data was there."""
-    today = date.today() if today is None else today
-    with crud.transaction():
-        exists = db.execute(
-            "SELECT 1 FROM rooms WHERE name = ?", (SEED_ROOM,)
-        ).fetchone()
-    if not exists:
-        for room_name, lists in SAMPLE_DATA.items():
-            room_id = _room_id(room_name)
-            with crud.transaction(write=True):
-                for list_name, spec in lists.items():
-                    _add_list(room_id, list_name, spec, today)
-    pin_room_codes()
-    return not exists
+    """Create a disposable database if needed, then load the samples once."""
+    today = today or date.today()
+    command = ["bun", "--no-env-file", str(DATABASE_TOOL)]
+    if not Path(os.environ["DB_PATH"]).exists():
+        subprocess.run(command, check=True)
+    lists = [
+        {
+            "room": room,
+            "name": name,
+            "tags": json.dumps(spec.tags),
+            "colors": json.dumps(dict(spec.colors)),
+            "mode": spec.tag_mode,
+            "visibility": spec.hide_done or ("off", 7, 10),
+            "items": [
+                [
+                    item.name,
+                    item.description,
+                    item.quantity or 1,
+                    int(item.checked),
+                    json.dumps(item.tags),
+                    None
+                    if item.due_in_days is None
+                    else (today + timedelta(days=item.due_in_days)).isoformat(),
+                    item.add_count,
+                    _iso_hours_ago(item.added_hours_ago),
+                ]
+                for item in spec.items
+            ],
+        }
+        for room, rooms_lists in SAMPLE_DATA.items()
+        for name, spec in rooms_lists.items()
+    ]
+    result = subprocess.run(
+        [*command, "--seed"],
+        input=json.dumps(lists),
+        text=True,
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    return json.loads(result.stdout)
 
 
 if __name__ == "__main__":

@@ -10,24 +10,20 @@ from pathlib import Path
 import bcrypt
 import httpx2 as httpx
 import pytest
-
-from api.version import API_VERSION, API_VERSION_HEADER
-from conftest import TestServer, TypeScriptTestServer
-from identifiers import token_hash
-from item_names import item_name_key, register_sqlite_item_name_key
-from room_cookies import (
+from wire import (
+    API_VERSION,
+    API_VERSION_HEADER,
     LAST_ROOM_COOKIE,
     PLAIN_LAST_ROOM_COOKIE,
+    item_name_key,
     plain_token_cookie_name,
+    register_sqlite_item_name_key,
+    token_hash,
 )
 
+from conftest import TestServer
+
 pytestmark = pytest.mark.own_server
-
-
-@pytest.fixture(autouse=True)
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Run with --browser-backend typescript after bun run build:ts")
 
 
 @contextmanager
@@ -120,7 +116,7 @@ def grants(server: TestServer) -> list[tuple[str, int]]:
     )
 
 
-def test_python_cookie_and_short_password_work_on_a_bun_copy(tmp_path: Path) -> None:
+def test_legacy_cookie_and_short_password_work_on_a_bun_copy(tmp_path: Path) -> None:
     # obligation: rule-success.SignInToRoom
     # obligation: rule-failure.SignInToRoom.2
     # obligation: rule-entity-creation.SignInToRoom.1
@@ -129,12 +125,12 @@ def test_python_cookie_and_short_password_work_on_a_bun_copy(tmp_path: Path) -> 
     # obligation: entity-fields.Room
     # obligation: entity-fields.RoomSession
     # obligation: surface-exposure.PrivateRoom
-    python_dir = tmp_path / "python"
+    original_dir = tmp_path / "original"
     bun_dir = tmp_path / "bun"
-    python_dir.mkdir()
+    original_dir.mkdir()
     bun_dir.mkdir()
-    reference = TestServer(python_dir)
-    bun = TypeScriptTestServer(bun_dir)
+    reference = TestServer(original_dir)
+    bun = TestServer(bun_dir)
     legacy = " ø "  # Short, UTF-8, and the outer spaces matter.
     try:
         reference.start()
@@ -179,7 +175,7 @@ def test_python_cookie_and_short_password_work_on_a_bun_copy(tmp_path: Path) -> 
 
 
 def test_https_cookie_names_are_separate_from_plain_http(tmp_path: Path) -> None:
-    server = TypeScriptTestServer(tmp_path)
+    server = TestServer(tmp_path)
     public_origin = "https://list.test"
     server.env["LISTR_TS_ORIGIN"] = public_origin
     try:
@@ -211,7 +207,7 @@ def test_https_cookie_names_are_separate_from_plain_http(tmp_path: Path) -> None
 
 
 def test_room_keeps_newest_200_tokens_and_checks_their_version(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     slug = server.room_slug
     room_id, version = server.query(
@@ -246,7 +242,7 @@ def test_room_keeps_newest_200_tokens_and_checks_their_version(
         )
 
 
-def test_write_admission_and_api_errors(server: TypeScriptTestServer) -> None:
+def test_write_admission_and_api_errors(server: TestServer) -> None:
     # SignIn.SameOriginWrites: admission runs before credential and body checks.
     slug = server.room_slug
     path = f"/api/v1/rooms/{slug}"
@@ -305,7 +301,7 @@ def test_write_admission_and_api_errors(server: TypeScriptTestServer) -> None:
 
 
 def test_temporary_sign_in_failure_returns_both_slots(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-failure.SignInToRoom.1
     # The approved exception is Bun room-only, and is not compared to Python.
@@ -348,7 +344,7 @@ def test_temporary_sign_in_failure_returns_both_slots(
 
 
 def test_sign_out_revokes_only_the_presented_room_token(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-success.SignOutOfRoom
     # obligation: surface-actor.PrivateRoom
@@ -402,7 +398,7 @@ def test_sign_out_revokes_only_the_presented_room_token(
 
 
 def test_password_change_replaces_all_tokens_and_cuts_active_enrollments(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-success.ChangeRoomPassword
     # obligation: rule-failure.ChangeRoomPassword.1
@@ -454,7 +450,7 @@ def test_password_change_replaces_all_tokens_and_cuts_active_enrollments(
 
 
 def test_room_delete_cascades_or_rolls_back_as_one_write(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # obligation: rule-success.DeleteRoomAsParticipant
     # obligation: rule-failure.DeleteRoomAsParticipant.1

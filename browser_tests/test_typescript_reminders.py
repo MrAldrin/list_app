@@ -19,21 +19,15 @@ from test_typescript_room_access import (
 )
 from test_typescript_room_feed import apply, feed
 from test_typescript_room_ops import member
+from wire import plain_token_cookie_name
 
-from conftest import TypeScriptTestServer
-from room_cookies import plain_token_cookie_name
+from conftest import TestServer
 
 pytestmark = pytest.mark.own_server
 COOKIE = "listapp-device"
 
 
-@pytest.fixture(autouse=True)
-def typescript_only(pytestconfig: pytest.Config) -> None:
-    if pytestconfig.getoption("--browser-backend") != "typescript":
-        pytest.skip("Build and select the TypeScript backend")
-
-
-def private_path(server: TypeScriptTestServer) -> str:
+def private_path(server: TestServer) -> str:
     return f"/api/v1/rooms/{server.room_slug}/reminders"
 
 
@@ -52,7 +46,7 @@ def enroll(client: httpx.Client, path: str, **fields: Any) -> dict[str, Any]:
     return ok(response)["enrollment"]
 
 
-def private_rows(server: TypeScriptTestServer) -> tuple[list[tuple], ...]:
+def private_rows(server: TestServer) -> tuple[list[tuple], ...]:
     return (
         server.query("SELECT * FROM reminder_installations ORDER BY id"),
         server.query(
@@ -66,7 +60,7 @@ def private_rows(server: TypeScriptTestServer) -> tuple[list[tuple], ...]:
     )
 
 
-def test_private_cookie_and_explicit_resume(server: TypeScriptTestServer) -> None:
+def test_private_cookie_and_explicit_resume(server: TestServer) -> None:
     # PrivateAccess, ExplicitEnrollment, DeviceSettings and RevisionsAndReplay.
     path = private_path(server)
     session = f"/api/v1/rooms/{server.room_slug}/session"
@@ -197,7 +191,7 @@ def test_private_cookie_and_explicit_resume(server: TypeScriptTestServer) -> Non
 
 
 def test_https_cookie_ignores_plain_device_secret(tmp_path: Path) -> None:
-    server = TypeScriptTestServer(tmp_path)
+    server = TestServer(tmp_path)
     origin = "https://list.test"
     server.env["LISTR_TS_ORIGIN"] = origin
     try:
@@ -232,7 +226,7 @@ def test_https_cookie_ignores_plain_device_secret(tmp_path: Path) -> None:
 
 
 def test_existing_private_rows_replay_only_within_scope(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # Synthetic rows in the existing SQLite layout; no second server or oracle.
     path = private_path(server)
@@ -364,7 +358,7 @@ def last_sunday(year: int, month: int) -> date:
 
 
 def test_inheritance_dst_preview_and_no_shared_change(
-    server: TypeScriptTestServer,
+    server: TestServer,
 ) -> None:
     # PrivatePolicy, ReadOnlyPreview, plus shared due fields and feed projection.
     path = private_path(server)
