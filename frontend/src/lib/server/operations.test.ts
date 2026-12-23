@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { id, member, op, room, serverDatabase, stockedList } from '../test-support/server';
+import { id, signedInClient, op, room, serverDatabase, stockedList } from '../test-support/server';
 
 const db = serverDatabase();
 const latest = Number.MAX_SAFE_INTEGER;
@@ -15,7 +15,7 @@ const restore = {
 };
 
 it('applies each op once, stores business refusals, and rolls back even if saving the answer fails', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const target = await stockedList(c);
 	const delta = op('item.quantity_delta', { ...target, delta: 3 });
 	const before = await c.feed();
@@ -47,8 +47,8 @@ it('applies each op once, stores business refusals, and rolls back even if savin
 	expect((await c.submit({ ...stale, op_id: id() })).code).toBe('item_not_found');
 });
 it('serializes racing adds and deltas and preserves the first spelling and identity', async () => {
-	const a = await member(),
-		b = await member();
+	const a = signedInClient(db()),
+		b = signedInClient(db());
 	const list_uid = id();
 	await a.submit(op('list.create', { name: ' Straße ', uid: list_uid }));
 	expect((await b.submit(op('list.create', { name: 'STRASSE' }))).result).toMatchObject({
@@ -82,7 +82,7 @@ it('serializes racing adds and deltas and preserves the first spelling and ident
 	]);
 });
 it('compares only sent fields on stale edits and distinguishes repeated intent from a contrary write', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const target = await stockedList(c);
 	const base_seq = (await c.feed()).seq;
 	const tick = async (done: boolean, base_seq?: number) =>
@@ -114,7 +114,7 @@ it('compares only sent fields on stale edits and distinguishes repeated intent f
 	});
 });
 it('keeps date-only and timed cycles private, restarts only when the schedule or completion changes', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const target = await stockedList(c);
 	const edit = (fields: Record<string, unknown>) =>
 		c.submit(
@@ -160,7 +160,7 @@ it('keeps date-only and timed cycles private, restarts only when the schedule or
 	expect(cycle()).toEqual({ due_cycle: null, due_cycle_started_at: null });
 });
 it('undo creates a fresh identity, preserves history, and never lets a stale delete touch the replacement', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const { list_uid, item_uid } = await stockedList(c);
 	const undo = op('item.restore', {
 		list_uid,
@@ -187,7 +187,7 @@ it('undo creates a fresh identity, preserves history, and never lets a stale del
 	]);
 });
 it('rejects malformed fields before reserving operation IDs', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const target = await stockedList(c);
 	const { list_uid } = target;
 	const before = await c.feed();
@@ -213,7 +213,7 @@ it('rejects malformed fields before reserving operation IDs', async () => {
 	expect(await c.feed()).toEqual(before);
 });
 it('enforces per-room, per-list and per-field limits after trimming without blocking existing names', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const target = await stockedList(c);
 	const { list_uid } = target;
 	expect((await c.submit(op('room.rename', { name: ' ' + '😀'.repeat(100) + ' ' }))).status).toBe(

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import { id, member, op, room, serverDatabase, stockedList } from '../test-support/server';
+import { id, signedInClient, op, room, serverDatabase, stockedList } from '../test-support/server';
 
 const db = serverDatabase();
 async function setup() {
-	const c = await member();
+	const c = signedInClient(db());
 	const milk = await stockedList(c);
 	const { list_uid } = milk;
 	const apply = async (type: string, fields: Record<string, unknown>) => {

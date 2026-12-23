@@ -3,8 +3,6 @@ import { Database } from 'bun:sqlite';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { closeSync, openSync, readFileSync, unlinkSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { itemNameKey } from '../src/lib/server/op-name-keys';
-import { trimItemName } from '../src/lib/data/overlay';
 
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
@@ -16,11 +14,14 @@ export function createTestDatabase(path: string, password: string, cost = 12) {
 	closeSync(openSync(path, 'wx', 0o600));
 	try {
 		using db = new Database(path, { create: false });
-		db.exec(schema);
-		db.run("INSERT INTO rooms(name,slug,password_hash) VALUES ('Home',?,?)", [
-			`home-${randomBytes(3).toString('hex')}`,
-			hash
-		]);
+		// One durable commit, not a separate disk flush for each schema object.
+		db.transaction(() => {
+			db.exec(schema);
+			db.run("INSERT INTO rooms(name,slug,password_hash) VALUES ('Home',?,?)", [
+				`home-${randomBytes(3).toString('hex')}`,
+				hash
+			]);
+		})();
 	} catch (error) {
 		unlinkSync(path);
 		throw error;
@@ -37,16 +38,20 @@ type SampleList = {
 	items: [string, string, number, number, string, string | null, number, string][];
 };
 
-function seed(path: string, lists: SampleList[]) {
+async function seed(path: string, lists: SampleList[]) {
+	// The Unicode tables are needed for sample items, never for a fresh Home room.
+	const { itemNameKey } = await import('../src/lib/server/op-name-keys');
+	const { trimItemName } = await import('../src/lib/data/overlay');
 	using db = new Database(path, { create: false });
 	db.function('listr_normalize_item_name', (name: string) => trimItemName(name));
 	db.function('listr_item_name_key', (name: string) => itemNameKey(name));
 	db.run('PRAGMA foreign_keys = ON');
 	const room = db.query<{ id: number }, [string]>('SELECT id FROM rooms WHERE name=?');
-	const hash = Bun.password.hashSync('cabin', { algorithm: 'bcrypt', cost: 12 });
+
 	return db.transaction(() => {
 		const exists = !!room.get('Cabin');
 		if (!exists) {
+			const hash = Bun.password.hashSync('cabin', { algorithm: 'bcrypt', cost: 12 });
 			db.run("INSERT INTO rooms(name,slug,password_hash) VALUES ('Cabin','cabin-test',?)", [hash]);
 			for (const list of lists) {
 				const roomId = room.get(list.room)?.id;
@@ -91,7 +96,7 @@ if (import.meta.main) {
 	const path = process.env.DB_PATH;
 	if (!path || !isAbsolute(path)) throw Error('Expected an absolute DB_PATH');
 	if (process.argv[2] === '--seed') {
-		console.log(seed(path, JSON.parse(await Bun.stdin.text())));
+		console.log(await seed(path, JSON.parse(await Bun.stdin.text())));
 	} else {
 		createTestDatabase(
 			path,

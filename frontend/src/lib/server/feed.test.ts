@@ -1,11 +1,19 @@
 import { expect, it } from 'vitest';
-import { client, id, member, op, room, serverDatabase, session } from '../test-support/server';
+import {
+	client,
+	id,
+	signedInClient,
+	op,
+	room,
+	serverDatabase,
+	session
+} from '../test-support/server';
 
 const db = serverDatabase();
 const empty = { lists: [], items: [], deletions: [] };
 
 it('sends ordered row deltas, not snapshots, then recovers a cursor ahead of the server', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	expect(await c.feed()).toEqual({
 		...empty,
 		full: true,
@@ -77,7 +85,7 @@ it('sends ordered row deltas, not snapshots, then recovers a cursor ahead of the
 	expect(recovered).toMatchObject({ ...empty, seq: deleted.seq, full: true });
 });
 it('rejects invalid cursors and never reveals whether a private room exists, even after cookie replay', async () => {
-	const c = await member(),
+	const c = signedInClient(db()),
 		stranger = client();
 	const path = room + '/changes?since=0';
 	const denied = await stranger.json('GET', path, undefined, 401);
@@ -106,7 +114,7 @@ it('rejects invalid cursors and never reveals whether a private room exists, eve
 it('pins Unicode keys and compares the exact fields sent, including explicit nulls', async () => {
 	// obligation: rule-success.FirstOp
 	// obligation: rule-entity-creation.FirstOp.1
-	const c = await member(),
+	const c = signedInClient(db()),
 		list_uid = id();
 	await c.submit(op('list.create', { uid: list_uid, name: 'Straße' }));
 	expect((await c.submit(op('list.create', { name: 'STRASSE' }))).result.created).toBe(false);
@@ -200,7 +208,7 @@ it('pins Unicode keys and compares the exact fields sent, including explicit nul
 });
 
 it('reads zero-version legacy rows without exposing invalid stored fields', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const list_uid = id(),
 		uid = id();
 	await c.submit(op('list.create', { uid: list_uid, name: 'Legacy' }));
@@ -223,7 +231,7 @@ it('reads zero-version legacy rows without exposing invalid stored fields', asyn
 	]);
 });
 it('prunes only the expired prefix while preserving the cursor and forcing stale clients to reload', async () => {
-	const c = await member();
+	const c = signedInClient(db());
 	const list_uid = id();
 	await c.submit(op('list.create', { uid: list_uid, name: 'Test' }));
 	const items = [id(), id(), id()];

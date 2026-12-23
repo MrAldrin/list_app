@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import { hashToken } from '../server/room-cookies';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -139,6 +141,17 @@ export function client(origin = 'https://list.test') {
 export async function member() {
 	const c = client();
 	await c.signIn();
+	return c;
+}
+// Non-auth tests start with a fresh valid session. No password process per operation test.
+export function signedInClient(db: DatabaseSync) {
+	const c = client();
+	const token = randomBytes(32).toString('base64url');
+	db.prepare(
+		"INSERT INTO room_access_tokens(room_id,token_hash,authorization_version) SELECT id,?,authorization_version FROM rooms WHERE slug='home'"
+	).run(hashToken(token));
+	c.jar.set('__Host-listapp-room-' + hashToken('home'), token);
+	c.jar.set('__Host-listapp-last-room', 'home');
 	return c;
 }
 export async function stockedList(c: ReturnType<typeof client>) {

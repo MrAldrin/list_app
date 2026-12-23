@@ -392,7 +392,7 @@ def _newest_build_input() -> float:
         path = FRONTEND / name
         files = path.rglob("*") if path.is_dir() else [path]
         for file in files:
-            if file.is_file():
+            if file.is_file() and not file.name.endswith(".test.ts"):
                 newest = max(newest, file.stat().st_mtime)
     return newest
 

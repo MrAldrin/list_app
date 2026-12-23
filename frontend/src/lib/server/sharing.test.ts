@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {
 	client,
 	id,
-	member,
+	signedInClient,
 	op,
 	password,
 	room,
@@ -12,7 +12,7 @@ import {
 
 const db = serverDatabase();
 async function sharedList() {
-	const owner = await member(),
+	const owner = signedInClient(db()),
 		visitor = client();
 	const target = await stockedList(owner);
 	const sibling = id();
