@@ -170,3 +170,43 @@ it.each(['1234', ' abc', '😀'.repeat(18), 'é'.repeat(36)])(
 	'counts characters for minimum and bytes for maximum %s',
 	(value) => expect(() => validateNewRoomPassword(value)).not.toThrow()
 );
+it.each([
+	['delete', 'DELETE', room, { password }],
+	['change', 'POST', room + '/password', { current_password: password, new_password: 'next' }]
+])('needs the current password to %s a room, also if it changes meanwhile', async (...args) => {
+	const [, method, path, body] = args;
+	const c = await member();
+	const state = () => db().prepare('SELECT password_hash,authorization_version FROM rooms').all();
+	const before = state();
+	const wrong = Object.fromEntries(Object.entries(body).map(([key]) => [key, 'wrong']));
+	expect((await c.json(method, path, wrong, 403)).error.code).toBe('wrong_password');
+	expect(state()).toEqual(before);
+	vi.spyOn(Bun.password, 'verify').mockImplementationOnce(async () => {
+		db().exec("UPDATE rooms SET password_hash='changed'");
+		return true;
+	});
+	expect((await c.json(method, path, body, 403)).error.code).toBe('wrong_password');
+	expect(state()).toEqual([{ password_hash: 'changed', authorization_version: 1 }]);
+});
+it('accepts 72 password bytes and answers no, without bcrypt, for longer input or a damaged hash', async () => {
+	const { Effect } = await import('effect');
+	const { verifyRoomPassword } = await import('./room-password');
+	const verify = vi.spyOn(Bun.password, 'verify').mockResolvedValue(true);
+	const check = (value: string, hash: unknown) =>
+		Effect.runPromise(verifyRoomPassword(value, hash));
+	const { password_hash } = db().prepare('SELECT password_hash FROM rooms').get()!;
+	const hash = String(password_hash);
+	expect(await check('é'.repeat(36), hash)).toBe(true);
+	expect(await check('', hash)).toBe(true);
+	expect(verify.mock.calls.map(([value]) => value)).toEqual(['é'.repeat(36), '\0']);
+	verify.mockClear();
+	expect(await check('é'.repeat(36) + 'a', hash)).toBe(false);
+	for (const bad of [null, '', hash.slice(1), hash + 'a', hash.replace(/^\$2.\$../, '$2b$99')])
+		expect(await check('test', bad)).toBe(false);
+	expect(verify).not.toHaveBeenCalled();
+	const failure = (code: string) => Object.assign(new Error('bcrypt'), { code });
+	verify.mockRejectedValueOnce(failure('PASSWORD_INVALID_ENCODING'));
+	expect(await check('test', hash)).toBe(false);
+	verify.mockRejectedValueOnce(failure('OTHER'));
+	await expect(check('test', hash)).rejects.toThrow('bcrypt');
+});

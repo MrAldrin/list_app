@@ -193,3 +193,34 @@ it('merges visibility settings without filtering checked rows or touching their 
 	await apply('list.visibility', { mode: 'off' });
 	expect((await c.feed()).lists[0].hide_done).toEqual({ ...limits, mode: 'off' });
 });
+it('switches tags one at a time and treats repeated settings as no change', async () => {
+	const { c, milk, apply } = await setup();
+	const shown = async () => (await c.feed()).items[0].tags;
+	for (const tag of ['B', 'A']) await apply('list.tag_add', { tag });
+	for (const tag of ['B', 'A']) await apply('item.toggle_tag', { ...milk, tag });
+	expect(await shown()).toEqual(['B', 'A']);
+	await apply('item.toggle_tag', { ...milk, tag: 'B', active: false });
+	expect(await shown()).toEqual(['A']);
+	await apply('item.toggle_tag', { ...milk, tag: 'A' });
+	expect(await shown()).toEqual([]);
+	const colors = async () => (await c.feed()).lists[0].tag_settings.colors;
+	const none = await apply('list.tag_color', { tag: 'A', color: null });
+	const red = await apply('list.tag_color', { tag: 'A', color: 0 });
+	expect(red.seq).toBeGreaterThan(none.seq);
+	expect((await apply('list.tag_color', { tag: 'A', color: 0 })).seq).toBe(red.seq);
+	expect(await colors()).toEqual({ A: 0 });
+	await apply('list.tag_color', { tag: 'A', color: null });
+	expect(await colors()).toEqual({});
+	const settings = { mode: 'multi', show_on_items: true, only_item_tags: false };
+	const same = await apply('list.tag_settings', settings);
+	expect((await apply('list.tag_settings', settings)).seq).toBe(same.seq);
+});
+it('keeps the first tag in list order when a list changes to one tag per item', async () => {
+	const { c, milk, apply } = await setup();
+	for (const tag of ['A', 'B', 'C']) await apply('list.tag_add', { tag });
+	for (const tag of ['Unknown', 'C', 'A', 'B']) await apply('item.toggle_tag', { ...milk, tag });
+	await apply('list.tag_settings', { mode: 'single' });
+	expect((await c.feed()).items[0].tags).toEqual(['A']);
+	await apply('item.toggle_tag', { ...milk, tag: 'B' });
+	expect((await c.feed()).items[0].tags).toEqual(['B']);
+});

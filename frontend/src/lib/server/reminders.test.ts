@@ -316,3 +316,61 @@ it('previews inherited, overridden and disabled policies without leaking device 
 	await c.json('PUT', item, replacement, 404);
 	await c.json('POST', preview, input, 404);
 });
+it('finds a list or item by number or UID, only in the current room and with its own policy', async () => {
+	const c = await member();
+	const { list_uid, item_uid } = await stockedList(c);
+	const second = id();
+	await c.submit(op('item.add', { list_uid, uid: second, name: 'Bread' }));
+	db().exec(
+		"INSERT INTO rooms(name,slug,password_hash) SELECT 'Other','other',password_hash FROM rooms;INSERT INTO lists(name,slug,room_id,share_token) VALUES('Private','private',2,'test-only')"
+	);
+	const hidden = db().prepare("SELECT id,uid FROM lists WHERE slug='private'").get()!;
+	await c.json('POST', enroll, write({ timezone }));
+	const path = (scope: string, target: unknown) => `${base}/${scope}/${target}/policy`;
+	const number = (uid: string) => db().prepare('SELECT id FROM items WHERE uid=?').get(uid)!.id;
+	const off = write({ state: 'off', base_revision: 0 });
+	const saved = await c.json('PUT', path('items', item_uid), off);
+	for (const target of [number(item_uid), item_uid.toUpperCase(), item_uid.replaceAll('-', '')])
+		expect(await c.json('GET', path('items', target))).toEqual(saved);
+	expect((await c.json('GET', path('items', second))).policy).toMatchObject({
+		state: 'inherit',
+		revision: 0
+	});
+	expect((await c.json('GET', path('lists', list_uid))).policy.revision).toBe(0);
+	expect((await c.json('GET', base + '/policy')).policy.revision).toBe(0);
+	for (const target of [hidden.id, hidden.uid, id(), 'bad', '1.5'])
+		await c.json('GET', path('lists', target), undefined, 404);
+	for (const target of [id(), 'bad', 999])
+		await c.json('GET', path('items', target), undefined, 404);
+	const custom = await c.json(
+		'PUT',
+		path('items', second),
+		write({ base_revision: 0, state: 'replace', preset: 'custom', rules: [fixed] })
+	);
+	expect(await c.json('GET', path('items', second))).toEqual(custom);
+	expect(custom.policy.rules).toMatchObject([{ ...fixed, instant: '2027-03-28T01:00:00.000Z' }]);
+});
+it('stops reminders only for the room whose password changes, and keeps an opt-out', async () => {
+	const a = await member(),
+		b = await member();
+	db().exec(
+		"INSERT INTO rooms(name,slug,password_hash) SELECT 'Other','other',password_hash FROM rooms"
+	);
+	const other = '/rooms/other';
+	await a.json('POST', other + '/session', { password });
+	for (const path of [enroll, other + '/reminders/enrollment'])
+		await a.json('POST', path, write({ timezone }));
+	await b.json('POST', enroll, write({ timezone }));
+	await b.json('PATCH', prefs, write({ base_revision: 1, opted_out: true }));
+	await a.json('POST', room + '/password', { current_password: password, new_password: 'next' });
+	expect((await a.json('GET', prefs)).enrollment).toMatchObject({
+		state: 'needs_resume',
+		revision: 2
+	});
+	expect((await a.json('GET', other + '/reminders/preferences')).enrollment).toMatchObject({
+		state: 'active',
+		revision: 1
+	});
+	await b.json('POST', session, { password: 'next' });
+	expect((await b.json('GET', prefs)).enrollment.state).toBe('opted_out');
+});

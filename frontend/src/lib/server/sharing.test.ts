@@ -221,3 +221,38 @@ it('scopes share tag, color and visibility changes and returns the share cursor'
 		items: [{ tags: [] }]
 	});
 });
+it('never sends the items of another list or lets a damaged link address reach a list', async () => {
+	const { owner, visitor, target, sibling, path } = await sharedList();
+	await owner.submit(op('item.add', { list_uid: sibling, name: 'Private' }));
+	const { items } = await visitor.feed(path);
+	expect(items.map((item: { uid: string }) => item.uid)).toEqual([target.item_uid]);
+	for (const uid of ['bad', id()])
+		expect(
+			(await owner.json('GET', `${room}/lists/${uid}/share-link`, undefined, 404)).error.code
+		).toBe('list_unavailable');
+});
+it('tells open pages about new changes only, through the room and the share link', async () => {
+	const { owner, visitor, target, path, link, send } = await sharedList();
+	const open = async (c: typeof owner, scope: string) => {
+		const reader = (await c.request('GET', scope + '/events')).body!.getReader();
+		const next = async () => new TextDecoder().decode((await reader.read()).value);
+		const seq = async () => JSON.parse((await next()).split('data: ')[1]).seq;
+		return { next, seq, close: () => reader.cancel() };
+	};
+	const inRoom = await open(owner, room),
+		inShare = await open(visitor, path);
+	try {
+		await Promise.all([inRoom.seq(), inShare.seq()]);
+		const body = op('item.quantity_delta', { ...target, delta: 1 });
+		const first = await owner.submit(body);
+		expect(await Promise.all([inRoom.seq(), inShare.seq()])).toEqual([first.seq, first.seq]);
+		const second = await send(op('item.quantity_delta', { ...target, delta: 1 }));
+		expect(await Promise.all([inRoom.seq(), inShare.seq()])).toEqual([second.seq, second.seq]);
+		await owner.json('POST', link, {});
+		expect(await inShare.next()).toBe('event: revoked\ndata: {}\n\n');
+		await owner.json('DELETE', room + '/session', undefined, 204);
+		expect(await inRoom.next()).toMatch(/^event: (seq|revoked)/);
+	} finally {
+		await Promise.all([inRoom.close(), inShare.close()]);
+	}
+});

@@ -247,3 +247,108 @@ it('enforces per-room, per-list and per-field limits after trimming without bloc
 	expect((await c.submit(op('list.tag_add', { list_uid, tag: 'tag1' }))).status).toBe('applied');
 	expect((await c.feed(room)).items).toHaveLength(1000);
 });
+it('refuses names that another list or item uses, but lets a row change its own spelling', async () => {
+	const c = signedInClient(db());
+	const milk = await stockedList(c);
+	const { list_uid } = milk;
+	await c.submit(op('list.create', { name: 'Garden' }));
+	await c.submit(op('item.add', { list_uid, name: 'Eggs' }));
+	const before = await c.feed();
+	const renameList = (name: string) =>
+		c.submit(op('list.rename', { list_uid, name, base_seq: latest }));
+	const renameItem = (name: string) =>
+		c.submit(op('item.edit', { ...milk, name, description: '', base_seq: latest }));
+	expect(await renameList(' GARDEN ')).toMatchObject({ code: 'duplicate_name', seq: before.seq });
+	expect(await renameItem(' eGGS ')).toMatchObject({ code: 'duplicate_name', seq: before.seq });
+	expect(await c.feed()).toEqual(before);
+	expect((await renameList('SHOP')).status).toBe('applied');
+	expect((await renameItem('MILK')).status).toBe('applied');
+	const after = await c.feed();
+	expect(after.lists.map((l: { name: string }) => l.name)).toEqual(['SHOP', 'Garden']);
+	expect(after.items.map((i: { name: string }) => i.name)).toEqual(['MILK', 'Eggs']);
+});
+it('renames only the current room and refuses to change a list that is gone', async () => {
+	const c = signedInClient(db());
+	db().exec("INSERT INTO rooms(name,slug,password_hash) VALUES('Other','other','unused')");
+	const names = () => db().prepare('SELECT name FROM rooms ORDER BY id').all();
+	const renamed = await c.submit(op('room.rename', { name: 'Cabin' }));
+	expect(names()).toEqual([{ name: 'Cabin' }, { name: 'Other' }]);
+	expect((await c.submit(op('room.rename', { name: 'Cabin' }))).seq).toBe(renamed.seq);
+	const list_uid = id();
+	for (const body of [
+		op('list.rename', { list_uid, name: 'New', base_seq: 0 }),
+		op('list.delete', { list_uid }),
+		op('item.add', { list_uid, name: 'New' })
+	])
+		expect((await c.submit(body)).code).toBe('list_unavailable');
+});
+it('refuses a schedule that is incomplete or outside the calendar and keeps the saved one', async () => {
+	const c = signedInClient(db());
+	const target = await stockedList(c);
+	const edit = (fields: Record<string, unknown>) =>
+		c.submit(
+			op('item.edit', { ...target, name: 'Milk', description: '', base_seq: latest, ...fields })
+		);
+	const due_timezone = 'Europe/Oslo';
+	for (const fields of [
+		{ due_time: '12:00' },
+		{ due_timezone },
+		{ date: null, due_time: '12:00', due_timezone },
+		{ date: '2027-01-01', due_timezone },
+		{ date: '2027-01-01', due_time: null, due_timezone },
+		{ date: '2027-01-01', due_time: '12:00', due_timezone: null },
+		{ date: '0001-01-01', due_time: '00:00', due_timezone: 'Asia/Tokyo' }
+	])
+		expect((await edit(fields)).code, JSON.stringify(fields)).toBe('invalid_due');
+	await edit({ date: '2027-01-01', due_time: '12:00', due_timezone });
+	const [saved] = (await c.feed()).items;
+	expect((await edit({ due_timezone: null })).code).toBe('invalid_due');
+	expect((await c.feed()).items).toEqual([saved]);
+	expect((await edit({ due_time: '13:00' })).status).toBe('applied');
+	expect((await c.feed()).items[0]).toMatchObject({
+		due_timezone,
+		due_at: '2027-01-01T12:00:00.000Z'
+	});
+});
+it('restores what undo sent, with safe defaults, and refuses ambiguous timestamps', async () => {
+	const c = signedInClient(db());
+	const { list_uid } = await stockedList(c);
+	const undo = (fields: Record<string, unknown>, status = 200) =>
+		c.submit(op('item.restore', { list_uid, ...restore, ...fields }), status);
+	for (const completed_at of [
+		'2026-03-29T12:00:60Z',
+		'2026-03-29T12:00:00+02:00[Europe/Oslo]',
+		'2026-02-30T12:00:00Z'
+	])
+		await undo({ name: 'Bad', completed_at }, 422);
+	expect((await undo({ name: 'Long', description: 'a'.repeat(1001) })).code).toBe('too_long');
+	await undo({ name: 'Local', completed_at: '2026-03-29 12:00:01', description: ' as typed ' });
+	await undo({
+		name: 'Open',
+		done: false,
+		quantity: 0,
+		add_count: undefined,
+		description: '😀'.repeat(1000)
+	});
+	expect((await c.feed()).items.slice(1)).toMatchObject([
+		{ name: 'Local', completed_at: '2026-03-29T12:00:01.000000Z', description: ' as typed ' },
+		{ name: 'Open', done: false, completed_at: null, quantity: 1, add_count: 1 }
+	]);
+});
+it('keeps the quantity at one or more and records completion to the microsecond', async () => {
+	const c = signedInClient(db());
+	const target = await stockedList(c);
+	const add = (delta: number) => c.submit(op('item.quantity_delta', { ...target, delta }));
+	await add(1);
+	const low = await add(-5);
+	expect((await c.feed()).items[0].quantity).toBe(1);
+	expect((await add(-1)).seq).toBe(low.seq);
+	await c.submit(
+		op('item.edit', { ...target, name: 'Milk', description: '', quantity: -3, base_seq: latest })
+	);
+	await c.submit(op('item.set_done', { ...target, done: true }));
+	expect((await c.feed()).items[0]).toMatchObject({
+		quantity: 1,
+		completed_at: expect.stringMatching(/\.\d{6}Z$/)
+	});
+});

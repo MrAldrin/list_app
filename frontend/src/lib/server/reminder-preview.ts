@@ -56,7 +56,7 @@ function resolveRule(
 	return rule.basis === 'elapsed' ? at.subtract({ minutes: rule.amount }) : at;
 }
 
-function quietEnd(instant: Temporal.Instant, device: PreviewInput['device']): string | null {
+export function quietEnd(instant: Temporal.Instant, device: PreviewInput['device']): string | null {
 	const { timezone, quiet_start: start, quiet_end: end } = device;
 	if (start === null || end === null) return null;
 	validateZone(timezone);
@@ -78,7 +78,7 @@ function quietEnd(instant: Temporal.Instant, device: PreviewInput['device']): st
 
 // Pure preview: use the saved due fields with the selected policy, and no
 // clock, persistence, delivery or enrollment renewal inside this function.
-function upcoming(
+export function upcoming(
 	{ selected, lowerResets, item, device, enrollment }: PreviewInput,
 	now: Temporal.Instant
 ) {

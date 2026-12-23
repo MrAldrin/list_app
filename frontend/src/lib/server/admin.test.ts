@@ -129,3 +129,72 @@ it('rechecks an invitation after hashing and rolls back use counts when room cre
 	await v.json('POST', path, body, 404);
 	expect(db().prepare('SELECT count(*) as n FROM rooms').get()).toEqual({ n: 2 });
 });
+it('limits admin attempts in one shared window and frees the slot of a correct password', async () => {
+	const a = await administrator();
+	for (let i = 0; i < 10; i++) await a.json('POST', admin, { password: 'bad' }, 401);
+	const limited = await client().request('POST', admin, { password });
+	expect(limited.status).toBe(429);
+	expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+	expect(limited.headers.has('set-cookie')).toBe(false);
+});
+it('ends an admin session after exactly 30 minutes', async () => {
+	const start = 1_800_000_000_000;
+	const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+	try {
+		const a = await administrator();
+		const token = a.jar.get('__Host-listapp-admin')!;
+		now.mockReturnValue(start + 30 * 60_000 - 1);
+		await a.json('GET', admin);
+		now.mockReturnValue(start + 30 * 60_000);
+		await a.json('GET', admin, undefined, 401);
+		// A stolen token with a later expiry does not match its signature.
+		a.jar.set('__Host-listapp-admin', token.replace('v2.1800001800', 'v2.1800001801'));
+		await a.json('GET', admin, undefined, 401);
+	} finally {
+		now.mockRestore();
+	}
+});
+it('explains room name limits and refuses to reset a room that does not exist', async () => {
+	const a = await administrator();
+	const { token } = await a.json('POST', invitations, {});
+	for (const [path, name, message] of [
+		[rooms, ' ', 'Room name cannot be empty'],
+		[rooms, 'a'.repeat(101), 'Room name can be at most 100 characters'],
+		[`/invitations/${token}/rooms`, ' ', 'Room name must contain 1-100 characters.'],
+		[`/invitations/${token}/rooms`, 'a'.repeat(101), 'Room name must contain 1-100 characters.']
+	])
+		expect((await a.json('POST', path, { name, password }, 422)).error.message).toBe(message);
+	const { room } = await a.json('POST', rooms, { name: '😀'.repeat(100), password });
+	expect(room.name).toBe('😀'.repeat(100));
+	const gone = await a.json('POST', rooms + '/gone/password', { new_password: 'secret' }, 404);
+	expect(gone.error.code).toBe('room_unavailable');
+});
+it('revokes only the chosen invitation, once, and expires the others on the second', async () => {
+	const a = await administrator(),
+		v = client();
+	const [kept, cut] = [
+		await a.json('POST', invitations, {}),
+		await a.json('POST', invitations, {})
+	];
+	const revoke = `${invitations}/${cut.invitation.id}/revoke`;
+	await a.json('POST', revoke, {});
+	await v.json('GET', `/invitations/${kept.token}`);
+	await v.json('GET', `/invitations/${cut.token}`, undefined, 404);
+	db().exec('UPDATE room_invitations SET revoked_at=revoked_at-60 WHERE revoked_at IS NOT NULL');
+	const [row] = (await a.json('GET', invitations)).invitations;
+	expect(row).toMatchObject({ status: 'revoked', revoked_at: expect.stringMatching(/:\d\dZ$/) });
+	await a.json('POST', revoke, {});
+	expect((await a.json('GET', invitations)).invitations).toEqual([
+		row,
+		{ ...kept.invitation, status: 'active', revoked_at: null }
+	]);
+	const expiry = Date.parse(kept.invitation.expires_at);
+	const now = vi.spyOn(Date, 'now').mockReturnValue(expiry - 1);
+	try {
+		await v.json('GET', `/invitations/${kept.token}`);
+		now.mockReturnValue(expiry);
+		await v.json('GET', `/invitations/${kept.token}`, undefined, 404);
+	} finally {
+		now.mockRestore();
+	}
+});
