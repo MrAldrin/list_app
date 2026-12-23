@@ -169,17 +169,13 @@ never update the shared room feed.
 
 ## Internal effective policy
 
-Within a held database transaction, `reminders.policies.effective_policy_locked`
-accepts `(installation_id, room_id, item_id, *, now=None)` and returns the typed
-`EffectivePolicy`. It exposes source/state/preset, normalized rules (including
-fixed UUID, confirmed UTC and activation), scope/enrollment/device revisions,
-relative and summary activation entries, summary configuration, device zone and
-all-day time, computed grant state, disabled reasons, and the item's stored due
-fields and cycle. `relative_cutoff` is the latest applicable historical entry;
-boundaries are inclusive. Applicable entries include enrollment, selected
-policy and lower reset rows, the due cycle and, for date-only items, the device
-anchor. Overridden defaults do not contribute a cutoff. Consumers must recheck
-the grant before work. This is not a preview or a delivery authorization.
+The server resolves the policy and checks the grant in the same database
+transaction. For relative rules, the earliest eligible instant is the latest
+of the enrollment, selected policy, lower resets and due-cycle start times.
+Date-only items also use the device's all-day time activation. Changing the
+device time zone resets both the zone and all-day cutoffs. Changing only the
+all-day time leaves the zone cutoff alone. Overridden policies do not count.
+An instant exactly at the cutoff is eligible.
 
 ## Idempotency and revisions
 
@@ -197,8 +193,10 @@ the grant before work. This is not a preview or a delivery authorization.
   `opted_out`) inside the same transaction, so a grant cut since the first
   response is reported as cut. Stored `revision` and other fields stay as first
   returned.
-- Revisions: a PATCH whose `base_revision` is not the current one is 409
-  `revision_conflict`. Refresh and review; never last-writer-wins.
+- A new PATCH or policy PUT with a stale `base_revision` returns 409
+  `revision_conflict`. Refresh and review. Saving unchanged preferences or
+  policies keeps the revision and activation time. Reordering rules alone
+  does not count as a change.
 - Auth and the device cookie are checked before the op is looked up. On the
   routes that need an existing device (`PATCH preferences` and `PATCH
   preferences/device`), a forged or expired device cookie is 403
@@ -249,19 +247,7 @@ If `timezone_unavailable` is reported, a
 null deferral cannot be interpreted as no quiet adjustment. Quota, spacing,
 other items, history, catch-up and dispatch are not predicted.
 
-Internally `reminders.preview.preview_item(EffectivePolicy, *, now, quiet)`
-returns frozen `PreviewResult` and `PreviewEntry` values. `now` must be aware;
-`quiet` is a `QuietWindow` or null. The function samples no clock and has no
-side effects. It uses inclusive historical activation and strictly future
-preview instants. Stored timed anchors and fixed instants are not re-resolved;
-calendar offsets use wall intent. It merges finite rules with the next five
-eligible summary days and returns the first five, without an arbitrary horizon.
-This seam remains subject to independent review before S3 consumption.
-
-`reminders.preview.resolve_rule(policy, rule)` returns a frozen `ResolvedRule`
-with `instant`, `key`, `cutoffs`, and inclusive `historically_eligible`.
-Historical eligibility is not dispatch eligibility: an actual scheduler must
-also wait until the scheduled instant (or separately stored wake time), check
-current authorization and relevance, and honor existing group/attempt state.
-Preview preserves `instant` independently of `deferred_until`; it implements
-neither wake/snooze nor grouping of sends.
+Preview keeps only instants strictly after the current time. Timed items and
+fixed rules use the saved instant. Calendar offsets use local clock time.
+The server merges rules with eligible summary days and returns the first
+five entries. Deferral does not replace the original instant.

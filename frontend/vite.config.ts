@@ -70,11 +70,11 @@ export default defineConfig(({ mode }) => ({
 			],
 			reporter: ['text', 'json-summary'],
 			thresholds: {
-				statements: 82.8,
-				branches: 80.4,
-				functions: 82.7,
-				lines: 85.4,
-				'src/lib/server/**': { statements: 96.1, branches: 93.7, functions: 97, lines: 97.4 }
+				statements: 87.1,
+				branches: 83.3,
+				functions: 86.8,
+				lines: 89.3,
+				'src/lib/server/**': { statements: 96.8, branches: 95.7, functions: 97.6, lines: 97.9 }
 			}
 		}
 	}

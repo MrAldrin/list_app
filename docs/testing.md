@@ -31,10 +31,14 @@ smoke again for the same feedback check. Also run affected non-core browser
 journeys when changing those features. This does not change the
 [deployment checks](deployment.md#deployment-checklist).
 
-Vitest runs the real Effect driver with Node’s SQLite binding and calls Bun for
-password hashing. A test cookie jar is not a browser. The built-server tests
-check HTTP serialization. The deployment tests use local files and simulated
-remote commands, never production.
+Vitest runs the Effect driver with Node's SQLite binding. Each handler test
+has a fresh database and runtime. Bun hashes passwords. The room access tests
+check the production bcrypt cost. Admin and reminder fixtures check the requested
+cost, then use a cheaper hash. The built-server tests check HTTP cookies and
+headers. Deployment tests use local files and simulated remote commands.
+
+The service worker tests exercise cache decisions with a test manifest and
+simulated storage. The browser tests check installation and real offline loads.
 Do not replace a required engine or device check with a faster layer. Use only
 disposable databases and test credentials.
 

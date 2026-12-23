@@ -63,7 +63,8 @@ bun run test:coverage && bun run test:ops && bun run build && bun run build:ts
 - `format`: Prettier.
 - `lint`: Prettier checks, then Oxlint, then the remaining ESLint checks.
 - `test:lint`: checks the lint configuration and its Svelte coverage.
-- `check`: TypeScript and Svelte type checks.
+- `check`: TypeScript and Svelte type checks, including the service worker.
+  The worker has its own configuration because it has no page or document.
 - `test`: Vitest on Node, including server handlers and deployment tools.
 - `test:coverage`: the same tests with V8 coverage. It enforces overall and
   server minimums for statements, branches, functions and lines. See
