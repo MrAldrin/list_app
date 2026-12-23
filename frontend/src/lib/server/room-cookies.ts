@@ -1,14 +1,14 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
 
-type CookieEvent = Pick<RequestEvent, 'cookies' | 'url'>;
+export type CookieEvent = Pick<RequestEvent, 'cookies' | 'url'>;
 const ONE_YEAR = 365 * 24 * 60 * 60;
 
 export function hashToken(token: string): string {
 	return createHash('sha256').update(token).digest('hex');
 }
 
-function schemeCookie(url: URL, suffix: string): string {
+export function schemeCookie(url: URL, suffix: string): string {
 	return (url.protocol === 'https:' ? '__Host-' : '') + 'listapp-' + suffix;
 }
 
@@ -20,11 +20,11 @@ function lastRoomCookieName(url: URL): string {
 	return schemeCookie(url, 'last-room');
 }
 
-function cookieOptions(url: URL) {
+export function cookieOptions(url: URL) {
 	return { path: '/', secure: url.protocol === 'https:', httpOnly: true, sameSite: 'lax' } as const;
 }
 
-function readCookie({ cookies }: CookieEvent, name: string): string | undefined {
+export function readCookie({ cookies }: CookieEvent, name: string): string | undefined {
 	return cookies.get(name, { decode: (raw) => raw });
 }
 

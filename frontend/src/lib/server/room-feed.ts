@@ -1,37 +1,11 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
-import { Effect, Schema } from 'effect';
-import {
-	TagColor,
-	type Deletion,
-	type Item,
-	type List,
-	type RoomFeed
-} from '#lib/contracts/v1/feed.ts';
+import { Effect } from 'effect';
+import type { Deletion, Item, List, RoomFeed } from '#lib/contracts/v1/feed.ts';
 import { sortTags } from '#lib/data/order.ts';
 import { apiError } from './api';
 import { timestamp } from './op-domain';
 import { requireRoomAccess } from './room-access';
-
-function storedJson(raw: string | null): unknown {
-	try {
-		return raw === null ? null : (JSON.parse(raw) as unknown);
-	} catch {
-		return null;
-	}
-}
-
-function tags(raw: string | null): string[] {
-	const value = storedJson(raw);
-	return Array.isArray(value) ? value.filter((tag) => typeof tag === 'string') : [];
-}
-
-const isTagColor = Schema.is(TagColor);
-function colors(raw: string | null): Record<string, number> {
-	const value = storedJson(raw);
-	return value && typeof value === 'object' && !Array.isArray(value)
-		? Object.fromEntries(Object.entries(value).filter(([, color]) => isTagColor(color)))
-		: {};
-}
+import { tags, colors } from './stored-tags';
 
 function completedAt(done: boolean, stored: string | null): string | null {
 	if (!done) return null;
@@ -92,7 +66,7 @@ export function readFeedLists(roomId: number, after = -1, listId?: number) {
 				mode: row.tag_mode,
 				show_on_items: Boolean(row.tag_show_on_items),
 				only_item_tags: Boolean(row.tag_only_item_tags),
-				colors: colors(row.tag_colors)
+				colors: Object.fromEntries(colors(row.tag_colors))
 			}
 		}));
 	});

@@ -3,101 +3,26 @@
 import fcntl
 import os
 import shutil
-import sqlite3
 import subprocess
 import time
-import uuid
-from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
 from playwright.sync_api import Page, sync_playwright
-from server_launcher import AppServer
+from server_launcher import FRONTEND
+from server_launcher import ROOT as ROOT
+from server_launcher import TS_ENTRY as TS_ENTRY
+from server_launcher import TestServer as TestServer
 
-ROOT = Path(__file__).resolve().parents[1]
-FRONTEND = ROOT / "frontend"
-TS_ENTRY = FRONTEND / "build-ts" / "index.js"
-PASSWORD = "browser-test-room-password"
-
-
-class TestServer(AppServer):
-    """The app server for browser tests, with the browser test password."""
-
-    __test__ = False
-    password = PASSWORD
-
-    def reset_data(self) -> None:
-        """Empty the database and add a new Home room, as after a first start.
-
-        The new room has a new ID and slug, so nothing the server remembers
-        about an earlier test's room (live streams, failed sign-ins) fits it.
-        """
-        with closing(sqlite3.connect(self.database, timeout=10)) as db:
-            db.execute("PRAGMA foreign_keys = OFF")
-            if self._home_hash is None:
-                [(self._home_hash,)] = db.execute(
-                    "SELECT password_hash FROM rooms WHERE name = 'Home'"
-                )
-            tables = [
-                name
-                for (name,) in db.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table'"
-                )
-                if name not in KEPT_TABLES
-            ]
-            # Twice: deleting lists and items writes rows to `deletions`.
-            for _ in range(2):
-                for table in tables:
-                    db.execute(f'DELETE FROM "{table}"')
-            db.execute(
-                "INSERT INTO rooms (name, slug, password_hash) VALUES (?, ?, ?)",
-                ("Home", f"home-{uuid.uuid4().hex[:6]}", self._home_hash),
-            )
-            db.commit()
-
-    _home_hash: str | None = None
-
-    def __init__(self, directory: Path, entry: Path = TS_ENTRY) -> None:
-        bun = shutil.which("bun")
-        if bun is None or not entry.is_file():
-            pytest.fail(
-                "Bun server missing. Install Bun and run `bun run build:ts` in frontend/."
-            )
-        self.entry = entry
-        super().__init__(
-            directory, command=lambda _port: [bun, "--no-env-file", str(self.entry)]
-        )
-        self.env.update(
-            LISTR_TS_HOST="127.0.0.1",
-            LISTR_TS_PORT=str(self.port),
-            LISTR_TS_ORIGIN=self.url,
-            LISTR_TS_SHUTDOWN_TIMEOUT="1",
-            LISTR_TS_SOCKET_PATH="",
-        )
-
-    def start(self) -> None:
-        if not self.database.exists():
-            subprocess.run(
-                [
-                    "bun",
-                    "--no-env-file",
-                    str(FRONTEND / "scripts/test-database.ts"),
-                    "--browser",
-                ],
-                cwd=self.directory,
-                env=self.env,
-                check=True,
-            )
-        super().start()
+PASSWORD = TestServer.password
 
 
-# Not test data: SQLite's ID counters and the item-name key version.
-KEPT_TABLES = frozenset({"sqlite_sequence", "item_name_key_metadata"})
-
-
-def _assert_no_traceback(log: str) -> None:
-    assert "Traceback (most recent call last)" not in log, log
+def _assert_no_server_error(log: str) -> None:
+    assert "Unexpected API error" not in log, log
+    assert '"logLevel":"ERROR"' not in log, log
+    assert '"logLevel":"FATAL"' not in log, log
+    assert "UnhandledPromiseRejection" not in log, log
 
 
 @pytest.fixture(scope="session")
@@ -126,7 +51,7 @@ def server(request, tmp_path):
             yield server
         finally:
             server.stop()
-            _assert_no_traceback(
+            _assert_no_server_error(
                 server.log_path.read_text() if server.log_path.exists() else ""
             )
         return
@@ -142,7 +67,7 @@ def server(request, tmp_path):
         # Keep the worker's later tests usable, then fail this one.
         server.start()
     assert running, "The test stopped the shared server; mark it own_server."
-    _assert_no_traceback(new_log)
+    _assert_no_server_error(new_log)
 
 
 def pytest_configure(config: pytest.Config) -> None:

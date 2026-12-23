@@ -1,6 +1,7 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
 import { Effect } from 'effect';
 import { randomBytes } from 'node:crypto';
+import { trimItemName } from '#lib/data/overlay.ts';
 import { apiError } from './api';
 import { wakeRoomStreams } from './live-streams';
 import {
@@ -13,17 +14,8 @@ import { hashRoomPassword, validateNewRoomPassword } from './room-password';
 type Room = { readonly slug: string; readonly name: string };
 const ROOM_NAME_LIMIT = 100;
 
-function nameWhitespace(character: string): boolean {
-	// The existing rule includes NEL and the four ASCII separators, not BOM.
-	return /\p{White_Space}/u.test(character) || (character >= '\x1c' && character <= '\x1f');
-}
-
 export function roomName(raw: string, via: 'admin' | 'invitation'): string {
-	let start = 0;
-	let end = raw.length;
-	while (start < end && nameWhitespace(raw[start])) start++;
-	while (end > start && nameWhitespace(raw[end - 1])) end--;
-	const name = raw.slice(start, end);
+	const name = trimItemName(raw);
 	const tooLong = [...name].length > ROOM_NAME_LIMIT;
 	if (!name || tooLong) {
 		const message =

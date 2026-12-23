@@ -3,6 +3,7 @@ import { Effect } from 'effect';
 import { sortTags } from '#lib/data/order.ts';
 import { Refusal, textField, uuid, type Operation } from './op-domain';
 import { unavailableList, type ListRow } from './op-lists';
+import { tags, colors } from './stored-tags';
 
 type TagOp = Extract<
 	Operation,
@@ -20,31 +21,6 @@ type Options = {
 };
 type ItemTags = { id: number; active_tags: string | null };
 
-function storedJson(raw: string | null): unknown {
-	try {
-		return raw === null ? null : (JSON.parse(raw) as unknown);
-	} catch {
-		return null;
-	}
-}
-function tags(raw: string | null): string[] {
-	const value = storedJson(raw);
-	return Array.isArray(value) ? value.filter((tag) => typeof tag === 'string') : [];
-}
-function colors(raw: string | null): Map<string, number> {
-	const value = storedJson(raw);
-	return new Map(
-		value && typeof value === 'object' && !Array.isArray(value)
-			? Object.entries(value as Record<string, unknown>).filter(
-					(entry): entry is [string, number] =>
-						typeof entry[1] === 'number' &&
-						Number.isInteger(entry[1]) &&
-						entry[1] >= 0 &&
-						entry[1] <= 6
-				)
-			: []
-	);
-}
 function unknownTag() {
 	return new Refusal({ code: 'unknown_tag', message: 'The tag is not on this list.' });
 }

@@ -1,3 +1,4 @@
+import { schemeCookie, cookieOptions, readCookie, type CookieEvent } from './room-cookies';
 import type { RequestEvent } from '@sveltejs/kit';
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { Effect, Redacted } from 'effect';
@@ -8,21 +9,12 @@ import { ServerConfig } from './runtime';
 const SESSION_SECONDS = 30 * 60;
 const TOKEN_DOMAIN = 'listapp-admin-session\0';
 const TOKEN_PATTERN = /^(v2\.([0-9]+)\.[a-f0-9]{32})\.([a-f0-9]{64})(?![\s\S])/;
-type CookieEvent = Pick<RequestEvent, 'cookies' | 'url'>;
 
 // One bucket for all admin attempts, separate from the room limiter.
 const limiter = new RoomSignInLimiter();
 
-function cookieName(url: URL): string {
-	return url.protocol === 'https:' ? '__Host-listapp-admin' : 'listapp-admin';
-}
-
-function cookieOptions(url: URL) {
-	return { path: '/', secure: url.protocol === 'https:', httpOnly: true, sameSite: 'lax' } as const;
-}
-
-function adminCookie({ cookies, url }: CookieEvent): string | undefined {
-	return cookies.get(cookieName(url), { decode: (raw) => raw });
+function adminCookie(event: CookieEvent): string | undefined {
+	return readCookie(event, schemeCookie(event.url, 'admin'));
 }
 
 export function hasAdminCookie(event: CookieEvent): boolean {
@@ -30,11 +22,14 @@ export function hasAdminCookie(event: CookieEvent): boolean {
 }
 
 export function setAdminCookie({ cookies, url }: CookieEvent, token: string): void {
-	cookies.set(cookieName(url), token, { ...cookieOptions(url), maxAge: SESSION_SECONDS });
+	cookies.set(schemeCookie(url, 'admin'), token, {
+		...cookieOptions(url),
+		maxAge: SESSION_SECONDS
+	});
 }
 
 export function clearAdminCookie({ cookies, url }: CookieEvent): void {
-	cookies.delete(cookieName(url), cookieOptions(url));
+	cookies.delete(schemeCookie(url, 'admin'), cookieOptions(url));
 }
 
 // APP_PASSWORD is fixed for the life of the runtime. Cache the slow key

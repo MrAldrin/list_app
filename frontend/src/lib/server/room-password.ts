@@ -1,4 +1,5 @@
 import { Effect } from 'effect';
+import { trimItemName } from '#lib/data/overlay.ts';
 import { apiError } from './api';
 
 const BCRYPT_BYTES = 72;
@@ -7,7 +8,7 @@ const bcryptHash = /^\$2[abxy]\$(?:0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$/;
 
 export function validateNewRoomPassword(password: string): void {
 	// The historical rule uses Unicode whitespace, including U+0085 but not U+FEFF.
-	if ([...password].every((c) => /\p{White_Space}/u.test(c) || (c >= '\x1c' && c <= '\x1f'))) {
+	if (!trimItemName(password)) {
 		throw apiError(422, 'invalid_request', 'Password cannot be empty');
 	}
 	if (Array.from(password).length < 4) {

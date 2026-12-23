@@ -8,13 +8,17 @@ import socket
 import sqlite3
 import subprocess
 import time
-from collections.abc import Callable, Sequence
+import uuid
+from collections.abc import Sequence
 from contextlib import closing
 from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+FRONTEND = ROOT / "frontend"
+TS_ENTRY = FRONTEND / "build-ts" / "index.js"
+KEPT_TABLES = frozenset({"sqlite_sequence", "item_name_key_metadata"})
 START_TIMEOUT = 30.0
 STOP_TIMEOUT = 10.0
 
@@ -25,22 +29,18 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
-class AppServer:
+class TestServer:
     """One app server in a subprocess, with its database and log in `directory`."""
 
-    password = "test-only-password"
+    __test__ = False
+    password = "browser-test-room-password"
+    _home_hash: str | None = None
 
-    def __init__(
-        self,
-        directory: Path,
-        *,
-        command: Callable[[int], Sequence[str]],
-        password: str | None = None,
-    ):
+    def __init__(self, directory: Path, entry: Path = TS_ENTRY) -> None:
+        if not entry.is_file():
+            raise RuntimeError("Install Bun and run bun run build:ts in frontend/")
         self.directory = directory
-        self.command = command
-        if password is not None:
-            self.password = password
+        self.entry = entry
         self.database = directory / "app-test.db"
         self.log_path = directory / "server.log"
         self.process: subprocess.Popen | None = None
@@ -51,6 +51,11 @@ class AppServer:
             **os.environ,
             "DB_PATH": str(self.database),
             "APP_PASSWORD": self.password,
+            "LISTR_TS_HOST": "127.0.0.1",
+            "LISTR_TS_PORT": str(self.port),
+            "LISTR_TS_ORIGIN": self.url,
+            "LISTR_TS_SHUTDOWN_TIMEOUT": "1",
+            "LISTR_TS_SOCKET_PATH": "",
         }
 
     def start(self) -> None:
@@ -58,9 +63,21 @@ class AppServer:
 
         On early exit or timeout, stop the process and raise with the log.
         """
+        if not self.database.exists():
+            subprocess.run(
+                [
+                    "bun",
+                    "--no-env-file",
+                    str(FRONTEND / "scripts/test-database.ts"),
+                    "--browser",
+                ],
+                cwd=self.directory,
+                env=self.env,
+                check=True,
+            )
         self.log_file = self.log_path.open("a")
         self.process = subprocess.Popen(
-            list(self.command(self.port)),
+            ["bun", "--no-env-file", str(self.entry)],
             cwd=self.directory,
             env=self.env,
             stdout=self.log_file,
@@ -125,3 +142,32 @@ class AppServer:
 
     def _log(self) -> str:
         return self.log_path.read_text() if self.log_path.exists() else ""
+
+    def reset_data(self) -> None:
+        """Empty the database and add a new Home room, as after a first start.
+
+        The new room has a new slug, so nothing the server remembers
+        about an earlier test's room (live streams, failed sign-ins) fits it.
+        """
+        with closing(sqlite3.connect(self.database, timeout=10)) as db:
+            db.execute("PRAGMA foreign_keys = OFF")
+            if self._home_hash is None:
+                [(self._home_hash,)] = db.execute(
+                    "SELECT password_hash FROM rooms WHERE name = 'Home'"
+                )
+            tables = [
+                name
+                for (name,) in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+                if name not in KEPT_TABLES
+            ]
+            # Twice: deleting lists and items writes rows to `deletions`.
+            for _ in range(2):
+                for table in tables:
+                    db.execute(f'DELETE FROM "{table}"')
+            db.execute(
+                "INSERT INTO rooms (name, slug, password_hash) VALUES (?, ?, ?)",
+                ("Home", f"home-{uuid.uuid4().hex[:6]}", self._home_hash),
+            )
+            db.commit()

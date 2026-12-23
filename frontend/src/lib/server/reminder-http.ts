@@ -1,13 +1,9 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { DEVICE_LIFETIME_SECONDS } from './reminder-store';
-import { roomToken } from './room-cookies';
-
-function deviceCookieName(url: URL) {
-	return url.protocol === 'https:' ? '__Host-listapp-device' : 'listapp-device';
-}
+import { roomToken, schemeCookie, cookieOptions, readCookie } from './room-cookies';
 
 export function reminderAccess(event: RequestEvent, slug: string) {
-	const secret = event.cookies.get(deviceCookieName(event.url), { decode: (raw) => raw });
+	const secret = readCookie(event, schemeCookie(event.url, 'device'));
 	return {
 		slug,
 		roomToken: roomToken(event, slug),
@@ -16,11 +12,8 @@ export function reminderAccess(event: RequestEvent, slug: string) {
 }
 
 export function setDeviceCookie({ cookies, url }: RequestEvent, secret: string) {
-	cookies.set(deviceCookieName(url), secret, {
-		path: '/',
-		httpOnly: true,
-		sameSite: 'lax',
-		secure: url.protocol === 'https:',
+	cookies.set(schemeCookie(url, 'device'), secret, {
+		...cookieOptions(url),
 		maxAge: DEVICE_LIFETIME_SECONDS
 	});
 }
