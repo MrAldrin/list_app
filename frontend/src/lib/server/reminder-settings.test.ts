@@ -1,35 +1,21 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import {
-	grantRoom,
-	id,
-	op,
-	room,
-	serverDatabase,
-	signedInClient,
-	stockedList
-} from '../test-support/server';
+	base,
+	enroll,
+	prefs,
+	device,
+	preview,
+	write,
+	reminderClock
+} from '../test-support/reminder-requests';
+import { grantRoom, op, serverDatabase, signedInClient, stockedList } from '../test-support/server';
 
 const db = serverDatabase();
-const base = `${room}/reminders`;
-const enroll = `${base}/enrollment`;
-const prefs = `${base}/preferences`;
-const device = `${prefs}/device`;
 const policy = `${base}/policy`;
-const preview = `${base}/preview`;
-const write = (fields: Record<string, unknown>) => ({ op_id: id(), ...fields });
 const timezone = 'Europe/Oslo';
 const start = '2026-01-01T10:00:00Z';
 const next = '2026-01-02T10:00:00.000Z';
 const later = '2026-01-03T10:00:00.000Z';
-
-// Test a calendar boundary without waiting or changing the SQLite clock.
-function clock() {
-	const now = vi.spyOn(Temporal.Now, 'instant');
-	const set = (at: string) => now.mockReturnValue(Temporal.Instant.from(at));
-	set(start);
-	return set;
-}
-afterEach(() => vi.restoreAllMocks());
 
 async function enrolled() {
 	const c = signedInClient(db());
@@ -95,7 +81,7 @@ it.each([
 });
 
 it('expires at the earlier of token and device expiry, and only reactivates a lapsed grant', async () => {
-	const set = clock();
+	const set = reminderClock(start);
 	const c = signedInClient(db());
 	db().exec("UPDATE room_access_tokens SET created_at='2025-12-31 10:00:00'");
 	const first = await c.json('POST', enroll, write({ timezone }));
@@ -127,7 +113,7 @@ it('expires at the earlier of token and device expiry, and only reactivates a la
 });
 
 it('changes the all-day cutoff on time edits and both cutoffs on zone edits, not on pause or redundant saves', async () => {
-	const set = clock();
+	const set = reminderClock(start);
 	const c = await enrolled();
 	const settings = db().prepare(
 		'SELECT anchor_activated_at,timezone_activated_at FROM reminder_installations'
@@ -160,7 +146,7 @@ it('changes the all-day cutoff on time edits and both cutoffs on zone edits, not
 });
 
 it('synchronizes room policy and settings without changing other devices, unrelated cutoffs or no-op revisions', async () => {
-	const set = clock();
+	const set = reminderClock(start);
 	const c = await enrolled(),
 		other = await enrolled();
 	const before = await other.json('GET', prefs);
@@ -223,7 +209,7 @@ it('synchronizes room policy and settings without changing other devices, unrela
 });
 
 it('updates only this room on resume, leaving an unchanged policy and opt-out cutoff alone', async () => {
-	const set = clock();
+	const set = reminderClock(start);
 	const c = await enrolled();
 	db().exec("INSERT INTO rooms(name,slug,password_hash) VALUES('Other','other','unused')");
 	grantRoom(db(), c, 'other');
@@ -270,7 +256,7 @@ it('replays an existing policy fingerprint after defaults, field order and UUID 
 });
 
 it('keeps unchanged fixed rules when reordered, rejects invalid drafts and explains disabled previews', async () => {
-	const set = clock();
+	const set = reminderClock(start);
 	const c = await enrolled();
 	const target = await stockedList(c);
 	const { item_uid } = target;

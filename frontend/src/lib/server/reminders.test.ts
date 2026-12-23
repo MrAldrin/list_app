@@ -1,4 +1,13 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
+import {
+	base,
+	enroll,
+	prefs,
+	device,
+	preview,
+	write,
+	reminderClock
+} from '../test-support/reminder-requests';
 import {
 	client,
 	id,
@@ -15,13 +24,7 @@ import { instantText, validateZone, wallInstant } from './zoned-time';
 import { hashToken } from './room-cookies';
 
 const db = serverDatabase({ fastRoomHashes: true });
-const base = room + '/reminders',
-	enroll = base + '/enrollment',
-	prefs = base + '/preferences',
-	device = prefs + '/device',
-	preview = base + '/preview';
 const timezone = 'Europe/Oslo';
-const write = (fields: Record<string, unknown>) => ({ op_id: id(), ...fields });
 const initial: PolicyView = {
 	scope: 'item',
 	state: 'inherit',
@@ -319,8 +322,7 @@ it('previews inherited, overridden and disabled policies without leaking device 
 it('finds a list or item by number or UID, only in the current room and with its own policy', async () => {
 	const c = signedInClient(db());
 	// The fixed reminder must be in the future at the time of the write.
-	using clock = vi.spyOn(Temporal.Now, 'instant');
-	clock.mockReturnValue(Temporal.Instant.from('2027-03-01T00:00Z'));
+	reminderClock('2027-03-01T00:00Z');
 	const { list_uid, item_uid } = await stockedList(c);
 	const second = id();
 	await c.submit(op('item.add', { list_uid, uid: second, name: 'Bread' }));
