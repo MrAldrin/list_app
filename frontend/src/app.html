@@ -8,8 +8,8 @@
 		     leak. Not "no-referrer": that also blanks the Origin of our own API
 		     writes, which the server checks. -->
 		<meta name="referrer" content="same-origin" />
-		<!-- Home-screen install, as NiceGUI's pages: the icons are NiceGUI's
-		     files, served by Python at /static/ (the dev server forwards them).
+		<!-- Home-screen install. The server sends the icons from
+		     frontend/install/icons/ at /static/icons/.
 		     The manifest link is set per page in routes/+layout.svelte. -->
 		<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png" />
 		<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png" />

@@ -3,6 +3,13 @@
 	"compilerOptions": {
 		"strict": true
 	},
-	"include": ["src", "vite.config.ts", "scripts/*.ts"],
+	"include": [
+		"src",
+		"vite.config.ts",
+		"playwright*.config.ts",
+		"scripts/*.ts",
+		"browser-tests",
+		"android-tests"
+	],
 	"exclude": ["src/service-worker.ts", "src/lib/server/retired-worker.js"]
 }

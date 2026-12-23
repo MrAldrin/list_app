@@ -1,5 +1,4 @@
-// Text and links for creation invitations on the admin page, as NiceGUI
-// shows them (`src/ui/room_invitations.py`).
+// Text and links for creation invitations on the admin page.
 
 import { resolve } from '$app/paths';
 import type { Invitation } from '#lib/data/index.ts';

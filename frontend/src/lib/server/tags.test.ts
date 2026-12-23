@@ -18,7 +18,8 @@ it('trims names, counts characters and returns repeatable business refusals at t
 	const { c, list_uid, apply, delta } = await setup();
 	const boundary = '🥕'.repeat(30);
 	const extra = Array.from({ length: 47 }, (_, i) => 'Extra ' + String(i).padStart(2, '0'));
-	for (const tag of ['  Market  ', 'market', ...extra]) await apply('list.tag_add', { tag });
+	db().prepare('UPDATE lists SET list_tags=? WHERE uid=?').run(JSON.stringify(extra), list_uid);
+	for (const tag of ['  Market  ', 'market']) await apply('list.tag_add', { tag });
 	const before = (await apply('list.tag_add', { tag: boundary })).seq;
 	expect((await apply('list.tag_add', { tag: boundary })).seq).toBe(before);
 	expect((await apply('list.tag_remove', { tag: 'missing' })).seq).toBe(before);

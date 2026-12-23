@@ -1,7 +1,6 @@
 <!--
 	"Add ListR to your home screen": the manual install steps from the room
-	menu. Texts as NiceGUI's install help (`src/ui/install_help.py`). It only
-	explains; it changes nothing. The room page's manifest makes a new icon
+	menu. It only explains; it changes nothing. The room page's manifest makes a new icon
 	open this room (see manifest.ts).
 -->
 <script lang="ts">

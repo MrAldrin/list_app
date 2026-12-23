@@ -35,6 +35,23 @@ export default defineConfig(
 			}
 		}
 	},
+	{
+		// A browser test that forgets an `await` can pass without checking anything.
+		files: ['browser-tests/**/*.ts', 'android-tests/**/*.ts', 'playwright*.config.ts'],
+		languageOptions: { parserOptions: { projectService: true } },
+		rules: {
+			'@typescript-eslint/await-thenable': 'error',
+			'@typescript-eslint/no-floating-promises': 'error',
+			'@typescript-eslint/no-misused-promises': 'error',
+			'@typescript-eslint/no-unnecessary-condition': [
+				'error',
+				{ allowConstantLoopConditions: true }
+			],
+			'@typescript-eslint/no-base-to-string': 'error',
+			'@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+			'@typescript-eslint/switch-exhaustiveness-check': 'error'
+		}
+	},
 	// Oxlint scans Svelte scripts, not template expressions. Keep the existing
 	// ESLint rules on .svelte files so those expressions still get checked.
 	...oxlint.buildFromOxlintConfig(oxlintConfig, { withNursery: true }).map((config) => ({

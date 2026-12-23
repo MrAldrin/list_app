@@ -1,5 +1,4 @@
-// Sharing a room or list link, as NiceGUI's `share_button` does
-// (`src/ui/sharing.py`): the phone's share sheet when there is one, else a
+// Sharing a room or list link: the phone's share sheet when there is one, else a
 // dialog with the link and "Copy link".
 
 import { toasts } from './toasts.svelte.ts';

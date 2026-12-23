@@ -1,11 +1,10 @@
-// Tag rules of the list page, as NiceGUI's list page has them (`src/main.py`):
-// tag chips filter the items, letter buttons on each row toggle a tag. The
+// Tag rules of the list page: tag chips filter the items, letter buttons on each row toggle a tag. The
 // tag settings are the list's and live on the server (`list.tag_settings`);
 // these rules are pure.
 
 import type { Item, TagSettings } from '#lib/data/index.ts';
 
-/** How many tag colors there are (`--tag-0` … `--tag-6` in app.css, NiceGUI's `TAG_COLORS`). */
+/** How many tag colors there are (`--tag-0` … `--tag-6` in app.css). */
 export const TAG_COLOR_COUNT = 7;
 
 /** The most letters a tag button shows. */

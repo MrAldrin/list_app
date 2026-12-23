@@ -1,5 +1,5 @@
 // An item's optional date: `YYYY-MM-DD` text, or null for no date. The server
-// checks the same rule (src/api/ops.py, `_item_date`).
+// checks the same rule.
 
 const ISO_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 

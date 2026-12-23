@@ -188,10 +188,7 @@ it('checks ancestry, tree and quality before backup, and again checks the tree b
 		'log',
 		'log',
 		'diff',
-		'uv',
-		'uv',
-		'uv',
-		'uv',
+		'bun',
 		'bun',
 		'bun',
 		'bun',
@@ -204,30 +201,30 @@ it('checks ancestry, tree and quality before backup, and again checks the tree b
 		'bookmark',
 		'git'
 	]);
-	expect(f.calls.slice(3, 10)).toEqual(
-		[
-			'uv run ruff format --check .',
-			'uv run ruff check .',
-			'uv run ty check',
-			'uv run pytest -q',
-			...['lint', 'check', 'test:coverage'].map((n) => 'bun run --cwd frontend ' + n)
-		].map((c) => c.split(' '))
+	expect(f.calls.slice(3, 7)).toEqual(
+		['lint', 'test:lint', 'check', 'test:coverage'].map((name) => [
+			...['bun', 'run', '--cwd', 'frontend'],
+			name
+		])
 	);
 	expect(f.calls.slice(-2)).toEqual([
 		['jj', 'bookmark', 'set', 'main', '-r', 'feature'],
 		['jj', 'git', 'push', '-b', 'main']
 	]);
 });
-it.each(['ruff', 'pytest', 'test:coverage', 'curl'])('stops immediately on %s failure', (fail) => {
-	const f = fake();
-	f.state.fail = fail;
-	expect(() => f.start(...rev)).toThrow(
-		fail === 'curl' ? /Could not wake/ : /Nothing was backed up/
-	);
-	expect(f.calls.at(-1)).toContain(fail);
-	expect(f.names()).not.toContain('ssh');
-	expect(f.names()).not.toContain('bookmark');
-});
+it.each(['lint', 'test:lint', 'test:coverage', 'curl'])(
+	'stops immediately on %s failure',
+	(fail) => {
+		const f = fake();
+		f.state.fail = fail;
+		expect(() => f.start(...rev)).toThrow(
+			fail === 'curl' ? /Could not wake/ : /Nothing was backed up/
+		);
+		expect(f.calls.at(-1)).toContain(fail);
+		expect(f.names()).not.toContain('ssh');
+		expect(f.names()).not.toContain('bookmark');
+	}
+);
 it('quarantines checksum mismatch before push', () => {
 	const f = fake();
 	output = output.replace('"sha256":"', '"sha256":"0');
@@ -257,18 +254,17 @@ it('requires an unambiguous mode and valid --browser use', () => {
 });
 it('has an explicit emergency bypass and a locked Chromium option', () => {
 	const f = fake();
-	f.state.fail = 'pytest';
+	f.state.fail = 'test:coverage';
 	expect(f.start(...rev, '--skip-checks')).toBe(0);
-	expect(f.names()).not.toContain('uv');
+	expect(f.names()).not.toContain('bun');
 	expect(f.names().at(-1)).toBe('git');
 	expect(console.warn).toHaveBeenCalled();
 	const g = fake();
 	g.start(...rev, '--browser');
 	expect(g.calls[g.names().indexOf('volume') - 1]).toEqual([
-		'uv',
-		'run',
-		'python',
-		'scripts/run_test_tier.py',
+		'bun',
+		'--no-env-file',
+		'frontend/scripts/test-tier.ts',
 		'browser'
 	]);
 });

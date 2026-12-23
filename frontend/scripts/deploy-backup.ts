@@ -19,17 +19,14 @@ import { parseArgs } from 'node:util';
 const snapshot = fileURLToPath(new URL('./backup-snapshot.js', import.meta.url));
 const app = 'https://listapp-production-d627.up.railway.app/';
 const checks: [string, string[]][] = [
-	['Python format', ['uv', 'run', 'ruff', 'format', '--check', '.']],
-	['Python lint', ['uv', 'run', 'ruff', 'check', '.']],
-	['Python types', ['uv', 'run', 'ty', 'check']],
-	['Python tests', ['uv', 'run', 'pytest', '-q']],
 	['Frontend lint', ['bun', 'run', '--cwd', 'frontend', 'lint']],
+	['Lint rule tests', ['bun', 'run', '--cwd', 'frontend', 'test:lint']],
 	['Frontend types', ['bun', 'run', '--cwd', 'frontend', 'check']],
 	['Frontend tests', ['bun', 'run', '--cwd', 'frontend', 'test:coverage']]
 ];
 const browser: [string, string[]] = [
 	'Browser tests',
-	['uv', 'run', 'python', 'scripts/run_test_tier.py', 'browser']
+	['bun', '--no-env-file', 'frontend/scripts/test-tier.ts', 'browser']
 ];
 
 type Runner = (command: string[]) => string;
