@@ -3,6 +3,7 @@ import {
 	client,
 	id,
 	member,
+	password,
 	op,
 	room,
 	serverDatabase,
@@ -160,6 +161,14 @@ it('binds enrollment to the device and room, isolates revisions and cannot react
 	await a.json('PATCH', device, write({ base_revision: 1, paused: false }), 409);
 	for (const patch of [
 		{ daily_cap: 0 },
+		{ daily_cap: 51 },
+		{ daily_cap: 1.5 },
+		{ all_day_time: '24:00' },
+		{ content_privacy: 'public' },
+		{ spacing_minutes: 0 },
+		{ spacing_minutes: 1.5 },
+		{ overdue_repeat_days: 0 },
+		{ overdue_repeat_days: 1.5 },
 		{ spacing_minutes: 61 },
 		{ overdue_repeat_days: 31 },
 		{ quiet_hours: { start: '10:00', end: '10:00' } },
@@ -188,6 +197,67 @@ it('binds enrollment to the device and room, isolates revisions and cannot react
 	expect(resumed.enrollment).toMatchObject({ state: 'active', revision: 4 });
 	expect(await a.json('GET', device)).toEqual(cleared);
 	expect(db().prepare('SELECT * FROM processed_ops').all()).toEqual([]);
+});
+it('only explicit enrollment renews an expired grant and a lost installation needs fresh settings', async () => {
+	const c = await member();
+	await c.json('POST', enroll, write({ timezone }));
+	const update = write({ base_revision: 1, summary_time: '07:30', mode: 'scheduled' });
+	const saved = await c.json('PATCH', prefs, update);
+	expect(saved.enrollment).toMatchObject({ revision: 2, summary_time: '07:30', mode: 'scheduled' });
+	expect(await c.json('PATCH', prefs, update)).toEqual(saved);
+	await c.json('PATCH', prefs, write({ base_revision: 1, mode: 'quiet' }), 409);
+	const expiry = '2001-01-01T00:00:00Z';
+	db().prepare('UPDATE reminder_enrollments SET expires_at=?').run(expiry);
+	expect((await c.json('GET', prefs)).enrollment.state).toBe('needs_resume');
+	expect((await c.json('PATCH', prefs, update)).enrollment.state).toBe('needs_resume');
+	expect(db().prepare('SELECT expires_at FROM reminder_enrollments').get()).toEqual({
+		expires_at: expiry
+	});
+	const resume = write({ base_revision: 2 });
+	const renewed = await c.json('POST', enroll, resume);
+	expect(renewed.enrollment).toMatchObject({
+		state: 'active',
+		revision: 3,
+		summary_time: '07:30',
+		mode: 'scheduled'
+	});
+	const secret = c.jar.get('__Host-listapp-device');
+	db().prepare('UPDATE reminder_installations SET expires_at=?').run(expiry);
+	expect(await c.json('GET', device)).toEqual({ device: null });
+	expect((await c.json('GET', prefs)).enrollment.state).toBe('not_enrolled');
+	await c.json('PATCH', prefs, update, 403);
+	await c.json('PATCH', device, write({ base_revision: 1, paused: true }), 403);
+	await c.json('POST', enroll, resume, 422);
+	expect(c.jar.get('__Host-listapp-device')).toBe(secret);
+	expect(db().prepare('SELECT expires_at FROM reminder_installations').all()).toEqual([
+		{ expires_at: expiry }
+	]);
+	await c.json('POST', enroll, write({ timezone }));
+	expect(c.jar.get('__Host-listapp-device')).not.toBe(secret);
+	expect(db().prepare('SELECT id FROM reminder_installations').all()).toHaveLength(2);
+});
+
+it('keeps one device across rooms without sharing room grants or personal operation answers', async () => {
+	const c = await member();
+	db().exec(
+		"INSERT INTO rooms(name,slug,password_hash) SELECT 'Other','other',password_hash FROM rooms"
+	);
+	const other = '/rooms/other/reminders';
+	const body = write({ timezone, mode: 'quiet' });
+	await c.json('POST', enroll, body);
+	await c.json('GET', other + '/preferences', undefined, 401);
+	await c.json('POST', '/rooms/other/session', { password });
+	expect((await c.json('GET', other + '/preferences')).enrollment.state).toBe('not_enrolled');
+	const rhs = await c.json('POST', other + '/enrollment', { ...body, mode: 'scheduled' });
+	expect(rhs.enrollment.mode).toBe('scheduled');
+	const opt = await c.json('PATCH', prefs, write({ base_revision: 1, opted_out: true }));
+	const changed = await c.json('PATCH', device, write({ base_revision: 1, all_day_time: '13:25' }));
+	expect(await c.json('GET', prefs)).toEqual(opt);
+	expect(opt.enrollment).toMatchObject({ state: 'opted_out', mode: 'quiet' });
+	expect(await c.json('GET', other + '/preferences/device')).toEqual(changed);
+	expect(await c.json('GET', other + '/preferences')).toEqual(rhs);
+	expect(db().prepare('SELECT id FROM reminder_installations').all()).toHaveLength(1);
+	expect(db().prepare('SELECT room_id FROM reminder_enrollments').all()).toHaveLength(2);
 });
 it('previews inherited, overridden and disabled policies without leaking device settings into room changes', async () => {
 	const c = await member();
