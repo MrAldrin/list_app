@@ -15,7 +15,8 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { MAX_NAME_LENGTH } from '#lib/ui/field-limits.ts';
 	import type { Item } from '#lib/data/index.ts';
-	import { itemSuggestions, normalizeItemName, usualItemSuggestions } from './items';
+	import { itemSuggestions, usualItemSuggestions } from './items';
+	import { trimText } from '#lib/trim-text.ts';
 	import { keepFocus } from '#lib/ui/focus.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 
@@ -115,7 +116,7 @@
 	}
 
 	async function add(raw: string) {
-		const name = normalizeItemName(raw);
+		const name = trimText(raw);
 		if (!name) {
 			input?.focus({ preventScroll: true });
 			return;

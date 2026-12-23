@@ -6,10 +6,10 @@ import ignorable from '@unicode/unicode-15.1.0/Binary_Property/Case_Ignorable/re
 import cased from '@unicode/unicode-15.1.0/Binary_Property/Cased/regex.mjs';
 import commonFold from '@unicode/unicode-15.1.0/Case_Folding/C/symbols.mjs';
 import fullFold from '@unicode/unicode-15.1.0/Case_Folding/F/symbols.mjs';
-import { trimItemName } from '#lib/data/overlay.ts';
+import { trimText } from '#lib/trim-text.ts';
 
 export function itemNameKey(name: string) {
-	const chars = Array.from(trimItemName(name));
+	const chars = Array.from(trimText(name));
 	function adjacentCased(i: number, step: number) {
 		while (chars[i] && ignorable.test(chars[i])) i += step;
 		return !!chars[i] && cased.test(chars[i]);
@@ -23,5 +23,5 @@ export function itemNameKey(name: string) {
 		.join('');
 }
 export function listKey(name: string) {
-	return Array.from(trimItemName(name), (c) => fullFold.get(c) ?? commonFold.get(c) ?? c).join('');
+	return Array.from(trimText(name), (c) => fullFold.get(c) ?? commonFold.get(c) ?? c).join('');
 }

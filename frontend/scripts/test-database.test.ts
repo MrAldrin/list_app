@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { trimItemName } from '../src/lib/data/overlay';
+import { trimText } from '../src/lib/trim-text';
 import { itemNameKey } from '../src/lib/server/op-name-keys';
 
 let dir: string;
@@ -58,7 +58,7 @@ it('seeds just Home with the supported schema and Unicode version', () => {
 
 it('rejects invalid direct writes without advancing the change feed or reusing item IDs', () => {
 	using db = new DatabaseSync(path);
-	db.function('listr_normalize_item_name', (name) => trimItemName(String(name)));
+	db.function('listr_normalize_item_name', (name) => trimText(String(name)));
 	db.function('listr_item_name_key', (name) => itemNameKey(String(name)));
 	db.exec(`INSERT INTO lists(name,slug,room_id,share_token) SELECT 'Shopping','shopping',id,'test' FROM rooms;
 	INSERT INTO items(name,name_key,list_id,done) SELECT 'Bread','bread',id,0 FROM lists;`);

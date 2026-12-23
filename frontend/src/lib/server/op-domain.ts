@@ -1,6 +1,6 @@
 import { Data, Effect } from 'effect';
 import type { OpResponse, OpRejected, SentOp } from '#lib/contracts/v1/ops.ts';
-import { trimItemName } from '#lib/data/overlay.ts';
+import { trimText } from '#lib/trim-text.ts';
 import { apiError } from './api';
 
 export type Operation = typeof SentOp.Type;
@@ -21,7 +21,7 @@ export function uuid(value: string) {
 	].join('-');
 }
 export function textField(raw: string, what: 'Name' | 'Tag' | 'Description', trim = true) {
-	const value = trim ? trimItemName(raw) : raw;
+	const value = trim ? trimText(raw) : raw;
 	const limit = { Name: 100, Tag: 30, Description: 1000 }[what];
 	if (what !== 'Description' && !value)
 		return Effect.fail(new Refusal({ code: 'invalid_name', message: 'Name cannot be empty' }));

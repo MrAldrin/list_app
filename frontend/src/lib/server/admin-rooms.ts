@@ -1,7 +1,7 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
 import { Effect } from 'effect';
 import { randomBytes } from 'node:crypto';
-import { trimItemName } from '#lib/data/overlay.ts';
+import { trimText } from '#lib/trim-text.ts';
 import { apiError } from './api';
 import { wakeRoomStreams } from './live-streams';
 import {
@@ -15,7 +15,7 @@ type Room = { readonly slug: string; readonly name: string };
 const ROOM_NAME_LIMIT = 100;
 
 export function roomName(raw: string, via: 'admin' | 'invitation'): string {
-	const name = trimItemName(raw);
+	const name = trimText(raw);
 	const tooLong = [...name].length > ROOM_NAME_LIMIT;
 	if (!name || tooLong) {
 		const message =

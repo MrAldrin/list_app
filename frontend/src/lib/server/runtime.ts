@@ -3,7 +3,7 @@ import { Config, Context, Effect, Layer, Logger, ManagedRuntime, Redacted } from
 import { itemNameKey } from './op-name-keys';
 import { maintainFeedDeletions } from './deletion-retention';
 import { maintainOpAnswers } from './op-retention';
-import { trimItemName } from '#lib/data/overlay.ts';
+import { trimText } from '#lib/trim-text.ts';
 import { isAbsolute } from 'node:path';
 
 export class ServerConfig extends Context.Tag('listr/ServerConfig')<
@@ -34,7 +34,7 @@ const DatabaseLive = Layer.unwrapEffect(
 			create: false,
 			onOpen(db) {
 				db.function('listr_normalize_item_name', { deterministic: true }, (value: unknown) =>
-					typeof value === 'string' ? trimItemName(value) : null
+					typeof value === 'string' ? trimText(value) : null
 				);
 				db.function('listr_item_name_key', { deterministic: true }, (value: unknown) =>
 					typeof value === 'string' ? itemNameKey(value) : ''

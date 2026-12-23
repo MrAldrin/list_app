@@ -5,6 +5,7 @@
 // server answers. Every op type the app can queue is projected, so the user sees
 // it at once, also offline (docs/offline-viewing.md, "What works offline").
 
+import { trimText } from '../trim-text.ts';
 import { sortTags } from './order';
 import { NEW_ROW_SEQ } from './rebase';
 import type { Item, List, Room, SentOp } from './types';
@@ -77,44 +78,9 @@ export interface AnsweredSeq {
 	appliedSeq: number;
 }
 
-// Python 3.13 str.isspace() code points used by str.strip(). JavaScript trim()
-// differs for NEL and the information separators, and also strips the BOM.
-function isPythonStripWhitespace(character: string): boolean {
-	const codePoint = character.codePointAt(0);
-	return (
-		codePoint !== undefined &&
-		((codePoint >= 0x09 && codePoint <= 0x0d) ||
-			(codePoint >= 0x1c && codePoint <= 0x20) ||
-			codePoint === 0x85 ||
-			codePoint === 0xa0 ||
-			codePoint === 0x1680 ||
-			(codePoint >= 0x2000 && codePoint <= 0x200a) ||
-			codePoint === 0x2028 ||
-			codePoint === 0x2029 ||
-			codePoint === 0x202f ||
-			codePoint === 0x205f ||
-			codePoint === 0x3000)
-	);
-}
-
-/** Trim exactly the Unicode whitespace Python's str.strip() removes. */
-export function trimItemName(name: string): string {
-	const characters = Array.from(name);
-	let start = 0;
-	let end = characters.length;
-	while (start < end && isPythonStripWhitespace(characters[start])) start += 1;
-	while (end > start && isPythonStripWhitespace(characters[end - 1])) end -= 1;
-	return characters.slice(start, end).join('');
-}
-
-/** Item display names keep their case and lose only Python-style outer whitespace. */
-export function itemName(name: string): string {
-	return trimItemName(name);
-}
-
 /** The duplicate key for item names, matching Python's `str.lower()` rule. */
 export function itemNameKey(name: string): string {
-	return itemName(name).toLowerCase();
+	return trimText(name).toLowerCase();
 }
 
 /**
@@ -181,7 +147,7 @@ export function project(
 				const next = applyListOp(list, op);
 				if (next === list) break;
 				lists.set(list.uid, next);
-				const tag = op.type === 'list.tag_add' ? trimItemName(op.tag) : op.tag;
+				const tag = op.type === 'list.tag_add' ? trimText(op.tag) : op.tag;
 				for (const item of items.values()) {
 					if (item.list_uid === list.uid && item.tags.includes(tag)) {
 						items.set(item.uid, { ...item, tags: item.tags.filter((name) => name !== tag) });
@@ -286,7 +252,7 @@ function projectAdd(
 	uid: string | undefined,
 	at: string
 ): void {
-	const name = itemName(rawName);
+	const name = trimText(rawName);
 	const key = itemNameKey(name);
 	const same = [...items.values()].filter(
 		(item) => item.list_uid === listUid && itemNameKey(item.name) === key
@@ -316,7 +282,7 @@ function projectRestore(
 	items: Map<string, Item>,
 	op: Extract<SentOp, { type: 'item.restore' }>
 ): void {
-	const name = itemName(op.name);
+	const name = trimText(op.name);
 	const key = itemNameKey(name);
 	if (op.uid === undefined || !lists.has(op.list_uid) || items.has(op.uid)) return;
 	if (
@@ -398,7 +364,7 @@ function applyItemOp(item: Item, op: SentOp, at: string, singleTag = false): Ite
 				date !== item.date || due_time !== item.due_time || due_timezone !== item.due_timezone;
 			return {
 				...item,
-				name: itemName(op.name),
+				name: trimText(op.name),
 				description: op.description.trim(),
 				quantity:
 					op.quantity === undefined || op.quantity === null
@@ -430,7 +396,7 @@ function applyListOp(list: List, op: SentOp): List {
 		case 'list.rename':
 			return { ...list, name: op.name.trim() };
 		case 'list.tag_add': {
-			const tag = trimItemName(op.tag);
+			const tag = trimText(op.tag);
 			if (!tag || [...tag].length > 30 || list.tags.includes(tag) || list.tags.length >= 50)
 				return list;
 			return { ...list, tags: sortTags([...list.tags, tag]) };

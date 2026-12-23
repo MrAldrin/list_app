@@ -41,9 +41,9 @@ type SampleList = {
 async function seed(path: string, lists: SampleList[]) {
 	// The Unicode tables are needed for sample items, never for a fresh Home room.
 	const { itemNameKey } = await import('../src/lib/server/op-name-keys');
-	const { trimItemName } = await import('../src/lib/data/overlay');
+	const { trimText } = await import('../src/lib/trim-text');
 	using db = new Database(path, { create: false });
-	db.function('listr_normalize_item_name', (name: string) => trimItemName(name));
+	db.function('listr_normalize_item_name', (name: string) => trimText(name));
 	db.function('listr_item_name_key', (name: string) => itemNameKey(name));
 	db.run('PRAGMA foreign_keys = ON');
 	const room = db.query<{ id: number }, [string]>('SELECT id FROM rooms WHERE name=?');

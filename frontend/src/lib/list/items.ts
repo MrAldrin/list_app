@@ -5,7 +5,7 @@ import {
 	itemSortChoice,
 	type ItemSortChoice
 } from '#lib/data/order.ts';
-import { itemName, itemNameKey } from '#lib/data/overlay.ts';
+import { itemNameKey } from '#lib/data/overlay.ts';
 import type { Item } from '#lib/data/index.ts';
 import type { ToastKind } from '#lib/ui/toasts.svelte.ts';
 
@@ -47,11 +47,6 @@ export const MAX_SUGGESTIONS = 10;
 
 /** Usual items need at least two recorded adds. */
 export const USUAL_ITEM_MIN_ADD_COUNT = 2;
-
-/** Like the server's item-name display normalization: trim, but keep case. */
-export function normalizeItemName(raw: string): string {
-	return itemName(raw);
-}
 
 /**
  * Names the add field suggests while typing: the list's item names that
