@@ -51,6 +51,17 @@ export default defineConfig(({ mode }) => ({
 	test: {
 		// Reuse transforms between test runs; a clean install clears this ignored cache.
 		fsModuleCache: true,
-		include: ['src/**/*.test.ts']
+		include: ['src/**/*.test.ts'],
+		coverage: {
+			provider: 'v8',
+			include: ['src/**/*.{ts,js,svelte}'],
+			exclude: [
+				'src/**/*.test.ts', // Vitest specifications
+				'src/**/*.d.ts', // types only
+				'src/lib/test-support/**', // fixtures and component harnesses
+				'src/lib/data/{offline-test-helpers,test-helpers}.ts' // data fixtures
+			],
+			reporter: ['text', 'json-summary']
+		}
 	}
 }));
