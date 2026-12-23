@@ -144,14 +144,17 @@ export async function member() {
 	return c;
 }
 // Non-auth tests start with a fresh valid session. No password process per operation test.
-export function signedInClient(db: DatabaseSync) {
-	const c = client();
+export function grantRoom(db: DatabaseSync, c: ReturnType<typeof client>, slug: string) {
 	const token = randomBytes(32).toString('base64url');
 	db.prepare(
-		"INSERT INTO room_access_tokens(room_id,token_hash,authorization_version) SELECT id,?,authorization_version FROM rooms WHERE slug='home'"
-	).run(hashToken(token));
-	c.jar.set('__Host-listapp-room-' + hashToken('home'), token);
-	c.jar.set('__Host-listapp-last-room', 'home');
+		'INSERT INTO room_access_tokens(room_id,token_hash,authorization_version) SELECT id,?,authorization_version FROM rooms WHERE slug=?'
+	).run(hashToken(token), slug);
+	c.jar.set('__Host-listapp-room-' + hashToken(slug), token);
+	c.jar.set('__Host-listapp-last-room', slug);
+}
+export function signedInClient(db: DatabaseSync) {
+	const c = client();
+	grantRoom(db, c, 'home');
 	return c;
 }
 export async function stockedList(c: ReturnType<typeof client>) {

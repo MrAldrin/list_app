@@ -98,6 +98,25 @@ const times = (result: ReturnType<typeof preview>) =>
 	result.entries.map(({ instant, keys }) => [instant, keys]);
 
 describe('rules', () => {
+	it('includes equality at activation but never repeats an instant at the current time', () => {
+		const changes = { rules: [due], selected: { activated_at: full('2026-03-30T07:00') } };
+		expect(times(preview('2026-03-30T06:59:59', changes))).toEqual([
+			[full('2026-03-30T07:00'), ['at-due']]
+		]);
+		expect(preview('2026-03-30T07:00', changes).entries).toEqual([]);
+	});
+	it('uses the item zone for calendar offsets and the device clock for date-only hours', () => {
+		const rules = [relativeRule('calendar', 1), relativeRule('elapsed', 60)];
+		const device = { timezone: 'UTC', all_day_time: '12:00' };
+		expect(times(preview('2026-03-28T00:00', { rules, device }))).toEqual([
+			[full('2026-03-29T07:00'), ['calendar:1d']],
+			[full('2026-03-30T06:00'), ['elapsed:60m']]
+		]);
+		expect(times(preview('2026-03-28T00:00', { rules, device, item: dateOnly }))).toEqual([
+			[full('2026-03-29T12:00'), ['calendar:1d']],
+			[full('2026-03-30T11:00'), ['elapsed:60m']]
+		]);
+	});
 	it('counts elapsed hours and calendar days differently across a clock change', () => {
 		const rules = [due, relativeRule('elapsed', 1440), relativeRule('calendar', 1)];
 		const result = preview('2026-03-27T00:00', {
@@ -185,6 +204,16 @@ describe('rules', () => {
 });
 
 describe('daily summary', () => {
+	it('starts on the device day before a timed due date and omits a summary due exactly now', () => {
+		const options = {
+			selected: { summary_enabled: true },
+			device: { timezone: 'America/Los_Angeles' },
+			item: { due_time: '01:00', due_at: '2026-03-29T23:00:00Z' }
+		};
+		const first = preview('2026-03-20T00:00', options).entries[0];
+		expect(first).toMatchObject({ local_day: '2026-03-28', instant: full('2026-03-28T16:00') });
+		expect(preview('2026-03-28T16:00', options).entries[0].local_day).toBe('2026-03-29');
+	});
 	const selected = { summary_enabled: true };
 	it('starts the day before the due day, stops at five and moves out of quiet hours', () => {
 		const { entries } = preview('2026-01-01T00:00', {

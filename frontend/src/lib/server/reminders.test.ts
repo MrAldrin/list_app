@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
 	client,
 	id,
@@ -318,6 +318,9 @@ it('previews inherited, overridden and disabled policies without leaking device 
 });
 it('finds a list or item by number or UID, only in the current room and with its own policy', async () => {
 	const c = await member();
+	// The fixed reminder must be in the future at the time of the write.
+	using clock = vi.spyOn(Temporal.Now, 'instant');
+	clock.mockReturnValue(Temporal.Instant.from('2027-03-01T00:00Z'));
 	const { list_uid, item_uid } = await stockedList(c);
 	const second = id();
 	await c.submit(op('item.add', { list_uid, uid: second, name: 'Bread' }));
@@ -340,7 +343,7 @@ it('finds a list or item by number or UID, only in the current room and with its
 	expect((await c.json('GET', base + '/policy')).policy.revision).toBe(0);
 	for (const target of [hidden.id, hidden.uid, id(), 'bad', '1.5'])
 		await c.json('GET', path('lists', target), undefined, 404);
-	for (const target of [id(), 'bad', 999])
+	for (const target of [id(), 'bad', 999, `${number(item_uid)}.0`, `+${number(item_uid)}`])
 		await c.json('GET', path('items', target), undefined, 404);
 	const custom = await c.json(
 		'PUT',
