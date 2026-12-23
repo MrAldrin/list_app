@@ -8,8 +8,8 @@
 #data
 list.db
 
+# left over from the old Python tools
 **/__pycache__/
-*.py[cod]
 
 # local
 local_only/

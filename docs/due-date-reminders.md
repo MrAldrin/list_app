@@ -85,4 +85,4 @@ deadlines, day changes, labels and counts update without a reload.
 - Bell and panel: `frontend/src/lib/list/DueCenter.svelte`, placed in
   `RoomHeader.svelte` and, through `ListHeader`'s bell slot, in `ListView.svelte`.
 - Reveal link and read: `frontend/src/lib/list/reveal.ts`, used by `ListView.svelte`.
-- Browser tests: `browser_tests/test_svelte_due_center.py`.
+- Browser tests: `frontend/browser-tests/due-center.spec.ts`.

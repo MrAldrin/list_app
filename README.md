@@ -57,25 +57,24 @@ DB_PATH="$PWD/local_only/list.db" LISTR_TS_PORT=8080 bun frontend/build-ts/index
 ```
 
 Open <http://127.0.0.1:8080/admin> and sign in with that password.
-See [development](docs/development.md) for Python tools, tests and local setup,
+See [development](docs/development.md) for tests, tools and local setup,
 and [deployment](docs/deployment.md) for hosting.
 
 ## Quality
 
-- Vitest for browser and server code, pytest for Python tools.
+- Vitest for browser code, server code and development tools.
 - Real-browser tests in Chromium, Firefox and WebKit, plus an Android emulator
   suite. See the [testing guide](docs/testing.md).
-- Ruff for formatting and linting, ty for type checks.
+- Prettier, Oxlint and ESLint for formatting and linting, TypeScript for type checks.
 
 ## Repository map
 
 | Path                               | Purpose                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------- |
 | `frontend/`                        | Svelte app and the Bun server (`src/lib/server/`).                         |
-| `frontend/scripts/`                | Database setup, deploy with backup and operation checks.                   |
-| `tests/`                           | Pytest suite.                                                              |
-| `browser_tests/`, `android_tests/` | Real-browser and Android emulator suites.                                  |
-| `scripts/`                         | Phone serving, test data, icons and test selection.              |
+| `frontend/scripts/`                | Database setup, deploy, phone serving, test data, docs preview and icons.  |
+| `frontend/browser-tests/`          | Real-browser suite.                                                        |
+| `frontend/android-tests/`          | Android emulator suite.                                                    |
 | `docs/`                            | Current behavior, contracts and guides. Start at the [hub](docs/index.md). |
 | `plans/`                           | The [task entry point](plans/backlog.md) and detail for larger items.      |
 

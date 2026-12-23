@@ -7,17 +7,15 @@ The [scope](scope.md#risk-level) owns release risk and acceptance rules.
 
 | Layer | What it checks | Main limit |
 | --- | --- | --- |
-| Python (`tests/`) | Development tools, including seeding and phone serving | Does not run the app UI. |
 | Server (Vitest) | Real request handlers and hooks, including access and write transactions, on disposable SQLite databases | Node supplies SQLite through a test adapter. Built Bun tests check native behavior. |
 | Frontend (`frontend/src/**/*.test.ts`) | Client state, offline storage and queue rules, synchronization, and selected component behavior | Simulated browser APIs do not prove real engine behavior. |
-| Browser (`browser_tests/`) | Real UI journeys, separate member/visitor sessions, live updates, offline behavior, and stale access. Chromium runs every test; Firefox and WebKit run one journey for each [engine-dependent feature](browser-testing.md#engine-selection) | Local HTTP is not production HTTPS or a real phone installation. Firefox and WebKit run outside the deploy gate, so their findings can arrive after a deploy. |
-| Android (`android_tests/`) | Chrome and installed-app journeys on the dedicated emulator | It does not establish iPhone behavior. Run serially. |
+| Browser (`frontend/browser-tests/`) | Real UI journeys, separate member/visitor sessions, live updates, offline behavior, and stale access. Chromium runs every test; Firefox and WebKit run one journey for each [engine-dependent feature](browser-testing.md#engine-selection) | Local HTTP is not production HTTPS or a real phone installation. Firefox and WebKit run outside the deploy gate, so their findings can arrive after a deploy. |
+| Tools (`frontend/scripts/*.test.ts`) | Deploy, phone serving, test data, docs preview and test selection | Remote commands are simulated. |
+| Android (`frontend/android-tests/`) | Chrome and installed-app journeys on the dedicated emulator | It does not establish iPhone behavior. Run serially. |
 
 ## Commands and isolation
 
-- Python commands and worker defaults: [development guide checks](development.md#tests-and-code-checks).
-  Required Python format, lint, test, and type checks: [agent rules](../AGENTS.md#python-quality-checks).
-- Frontend setup and checks: [frontend guide](../frontend/README.md#checks).
+- Setup, unit tests and checks: [frontend guide](../frontend/README.md#checks).
 - Browser setup, explicit worker counts, disposable servers, and traces:
   [browser guide](browser-testing.md).
 - Device setup, serial execution, and cleanup:
@@ -25,8 +23,7 @@ The [scope](scope.md#risk-level) owns release risk and acceptance rules.
 
 Run affected tests while editing. Run the required completion checks before
 reporting a change as verified. For daily feedback, run
-`uv run python scripts/run_test_tier.py fast`, then
-`uv run python scripts/run_test_tier.py core`. Core includes smoke; do not run
+`bun run test` in `frontend/`, then `bun run test:tier core`. Core includes smoke; do not run
 smoke again for the same feedback check. Also run affected non-core browser
 journeys when changing those features. This does not change the
 [deployment checks](deployment.md#deployment-checklist).
@@ -44,7 +41,7 @@ disposable databases and test credentials.
 
 ## Optional change-based feedback
 
-From the repository root, run `uv run python scripts/select_tests.py`.
+Run `bun run test:select` in `frontend/`.
 Use `--base <revision>` to override `integration`. The script reports resolved
 base and candidate commit IDs, reasons, and shell commands. It prints only;
 it never runs tests. `--candidate` must resolve to the current workspace revision.
@@ -60,10 +57,6 @@ preview Markdown selects the docs build test. Mixed changes use the widest rule.
 Browser commands retain all engines and the machine-wide night-loop lock.
 Check Android relevance separately. These commands do not replace required
 completion or deploy checks and are not proof of complete impact coverage.
-
-Run selector unit tests separately with
-`uv run python scripts/selector_selftest.py`. They use synthetic files and do
-not change the existing product pytest collection.
 
 ## Reliability and measurement
 

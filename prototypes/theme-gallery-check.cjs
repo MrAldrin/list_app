@@ -4,7 +4,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const DEFAULT_PLAYWRIGHT_MODULE = '/home/hsa/projects/list_app/.venv/lib/python3.13/site-packages/playwright/driver/package';
+const DEFAULT_PLAYWRIGHT_MODULE = path.join(__dirname, '../frontend/node_modules/playwright-core');
 const DRAFTS = [
   { id: 'reference', name: 'Current reference', level: 0 },
   { id: 'porcelain-ink', name: 'Porcelain Ink', level: 1 },

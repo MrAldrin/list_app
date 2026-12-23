@@ -19,7 +19,7 @@ Ship and fix forward.
   breaks something, even the database, we fix it or restore the backup.
 - Work end to end: implement, run the automated tests, then propose the push.
   Do not add extra safety steps, rehearsals or staging.
-- Deploy evidence is `uv run pytest -q`, frontend lint, type and Vitest checks,
+- Deploy evidence is the lint, type and Vitest checks,
   relevant tests selected with the change selector or test tiers, and the small
   browser smoke set on Chromium. Run the Android emulator
   suite when relevant. The full browser suite is a separate, non-blocking

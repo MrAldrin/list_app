@@ -1,7 +1,7 @@
 # Opt-in Android emulator checks
 
 These checks run on a **disposable Android virtual phone**. They do not use
-production or the local `list.db`, and they do not run in `uv run pytest -q`.
+production or the local `list.db`, and no other test command runs them.
 Along with the [browser suite](browser-testing.md), they provide our phone
 evidence. For real-device checks, see the [risk level](scope.md#risk-level).
 
@@ -34,15 +34,14 @@ On a Linux host with KVM (`emulator -accel-check` must report usable):
 3. Complete Chrome's first-run terms/privacy choices **yourself** in the emulator
    window. The tests do not press these buttons or sign in to Google. Unlock the
    virtual phone before starting a test.
-4. Run `bun run --cwd frontend build:ts`, then run the smoke check:
+4. Run the smoke check:
 
    ```bash
-   ANDROID_HOME="$HOME/Android/Sdk" \
-     flock ~/.local/state/night-loop/browser.lock flock ~/.local/state/night-loop/list_app/browser.lock \
-     uv run python -m pytest android_tests -q -n 0
+   ANDROID_HOME="$HOME/Android/Sdk" bun run --cwd frontend test:tier android
    ```
 
-   The tests run the Bun build against a fresh test database.
+   It builds the app if needed, takes the browser locks and uses a fresh test
+   database. The tests are in `frontend/android-tests/`.
 
 ## What it checks
 

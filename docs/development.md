@@ -9,15 +9,12 @@ links the agenda. Native Ready does not approve work.
 
 ## Local setup
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and use
-Python 3.13 or newer. For the frontend, use Node 24 via
-[fnm](https://github.com/Schniz/fnm), plus Bun for package installation and
-Vite builds. Use the Bun version and setup in the
+Use Node 24 via [fnm](https://github.com/Schniz/fnm), plus Bun for package
+installation, builds and tools. Use the Bun version and setup in the
 [frontend guide](../frontend/README.md#setup).
 From the repository root:
 
 ```bash
-uv sync
 cp .env.example .env
 (cd frontend && fnm use && bun install --frozen-lockfile)
 ```
@@ -27,7 +24,7 @@ Edit `.env` and replace the required placeholder. Generate a random value
 with:
 
 ```bash
-uv run python -c 'import secrets; print(secrets.token_urlsafe(32))'
+openssl rand -base64 32
 ```
 
 - `APP_PASSWORD`: admin password and initial password for the default `Home` room.
@@ -37,7 +34,7 @@ uv run python -c 'import secrets; print(secrets.token_urlsafe(32))'
 ### New jj workspace
 
 A jj workspace gets its own copy of tracked files only. Ignored files such as
-`.env`, `list.db` and `.venv` are not copied:
+`.env` and `list.db` are not copied:
 
 - `.env`: share the main workspace's file with a symlink. From the new workspace:
 
@@ -45,7 +42,6 @@ A jj workspace gets its own copy of tracked files only. Ignored files such as
   ln -s ../list_app/.env .env
   ```
 
-- `.venv`: `uv` creates it on the first `uv run`.
 - `frontend/node_modules`: run `bun install --frozen-lockfile` in `frontend/`.
   `frontend/build-ts/` is also not copied; build it again (see below).
 - Keep a separate test database in `local_only/`. Never share a live database.
@@ -67,30 +63,27 @@ For live browser edits, keep the Bun server on port 8080 and run
 Setup and checks: [frontend guide](../frontend/README.md).
 
 To try the built app on a phone with a test database, run
-`uv run python scripts/serve_svelte_local.py`
+`bun run --cwd frontend serve:phone`
 ([phone testing](local-network-testing.md)).
 
 ## Tests and code checks
 
 ```bash
-uv run pytest -q
+cd frontend
+bun run test           # all Vitest tests: app, server and tools
+bun run test:coverage  # the same, with the coverage limits
+bun run lint
+bun run check          # types
 ```
 
-Follow the [app](../AGENTS.md#app-quality-checks) and [Python](../AGENTS.md#python-quality-checks) check rules.
-
-Tests provide their own credentials and databases; they do not need your real
-passwords. Tests run across 8 worker processes by default. Production
-password-hashing settings remain unchanged.
-
-Override the worker count on smaller machines, or run serially for debugging:
-
-```bash
-uv run pytest -q -n 2  # Two workers
-uv run pytest -q -n 0  # Serial (also use this with --pdb)
-```
+Follow the [app check rules](../AGENTS.md#app-quality-checks). Tests provide
+their own credentials and databases; they do not need your real passwords.
 
 Real-browser tests (Chromium, Firefox and WebKit) are a separate suite. Setup,
 commands, coverage and diagnostics: [browser testing](browser-testing.md).
+
+The app icons in `frontend/install/icons/` come from `frontend/install/icon.svg`.
+After a change to that file, run `bun run icons`.
 
 ## Behavior specs
 
@@ -100,19 +93,19 @@ to check it.
 ## Documentation preview (local only)
 
 Zensical builds the maintained Markdown directly, including the root
-`ARCHITECTURE.md`; there is no second architecture copy. Install the development
-dependencies with `uv sync`, then build and serve the static preview from the
-repository root:
+`ARCHITECTURE.md`; there is no second architecture copy. The generator
+runs through `uvx`, so install
+[uv](https://docs.astral.sh/uv/getting-started/installation/) first; nothing else
+here needs it. Then build and serve the preview from the repository root:
 
 ```bash
-uv run python scripts/build_docs_site.py
-python3 -m http.server --bind 127.0.0.1 --directory site 8000
+bun run --cwd frontend docs:build --serve
 ```
 
 Open <http://127.0.0.1:8000/>. Stop the local server with Ctrl-C. The build
-wrapper makes a temporary staging tree of individual file symlinks to the
+tool makes a temporary staging tree of individual file symlinks to the
 allowed maintained documentation sources. It builds the site from that tree.
-It does not copy or move the maintained source files. The wrapper rejects unsafe
+It does not copy or move the maintained source files. The tool rejects unsafe
 source/output paths and symlinks. It discovers excluded pages, writes
 fragment-free redirects, and checks generated links. Treat `zensical.toml` as
 trusted project code; its exclusions are not a security boundary. Review
@@ -125,6 +118,6 @@ local preview is not approval to publish or expose the site. See the hub for
 content and privacy limits.
 
 The preview is a manual snapshot. After you edit documentation or its
-configuration, rerun `uv run python scripts/build_docs_site.py` and reload the
+configuration, stop the server, run the command again and reload the
 browser page. The local HTTP server does not watch maintained sources or rebuild
 the preview automatically.

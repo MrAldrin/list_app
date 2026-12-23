@@ -11,8 +11,8 @@
 - [`README.md`](README.md) owns the repo map and quick start.
   [`ARCHITECTURE.md`](ARCHITECTURE.md) owns the stack and its boundaries; if
   code deviates from it, tell the owner and agree which one changes.
-- Use strict TypeScript for the app. Python is for tooling and browser tests. Split large tasks into
-  small, testable chunks.
+- Use strict TypeScript for the app, its tools and its tests. There is no Python in
+  this repo. Split large tasks into small, testable chunks.
 - When working in a new jj workspace, remind the owner of the
   [new workspace setup](docs/development.md#new-jj-workspace) if `.env` is missing.
 
@@ -117,7 +117,7 @@ these guardrails after we have tried them. Do not remove them automatically.
   removes it (`jj workspace forget <name>`, then delete its folder). Leave
   workspaces that existed before this rule alone.
 - Phone testing uses port 8080, one workspace at a time. Stop your
-  `serve_svelte_local.py` server when you are done; if the port is in use, ask
+  `serve-local.ts` server when you are done; if the port is in use, ask
   the owner rather than stopping another agent's server.
 - The default workspace is the shared docs desk. It always sits on top of
   `integration`, so the graph stays one line: `main`, accepted work,
@@ -153,8 +153,8 @@ these guardrails after we have tried them. Do not remove them automatically.
 
 ## Tools
 
-- Packages: `uv` (use the dev group if only for development).
-- Formatting and linting: `ruff`.
+- Packages: `bun` in `frontend/`.
+- Formatting and linting: Prettier, Oxlint and ESLint (`bun run lint`).
 - Version control: jj with git backend. Prefer jj workflows.
 
 ## UI checks
@@ -169,24 +169,3 @@ Run the [frontend checks](frontend/README.md#checks) for app or TypeScript
 tool changes. Run coverage on the whole suite, not just changed files.
 Do not lower thresholds, exclude product code, or disable tests to pass.
 Report failures and missing checks. Never use the deploy command for testing.
-
-## Python quality checks
-
-Before reporting a task complete when Python files have changed, run:
-
-```bash
-uv run ruff format .
-uv run ruff check --fix .
-uv run pytest -q
-```
-
-Then verify that formatting, linting and types are clean (`ty` checks `scripts/`
-and `tests/`):
-
-```bash
-uv run ruff format --check .
-uv run ruff check .
-uv run ty check
-```
-
-Review any remaining Ruff issues rather than using unsafe fixes automatically.

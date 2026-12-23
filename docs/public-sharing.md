@@ -50,4 +50,4 @@ revalidate access. Room pages address lists and items by public `uid`
 ## Verification
 
 See `frontend/src/lib/server/sharing.test.ts` and the
-[real-browser suite](browser-testing.md) (`test_svelte_share.py`).
+[real-browser suite](browser-testing.md) (`share.spec.ts`).

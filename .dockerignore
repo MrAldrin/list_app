@@ -8,13 +8,10 @@
 **/*.db.*
 local_only/
 agent_files/
-android_tests/
-browser_tests/
-tests/
 plans/
-.pytest_cache
-.ruff_cache
 **/__pycache__
+frontend/android-tests
+frontend/browser-tests
 frontend/node_modules
 frontend/build
 frontend/build-ts

@@ -112,15 +112,15 @@ breaks live, fix forward or [restore](#restoration-and-rollback).
 
 Before deploying:
 
-- [ ] Run relevant tests with `uv run python scripts/select_tests.py` and
+- [ ] Run relevant tests with `bun run --cwd frontend test:select` and
   execute its printed commands, or choose matching tiers from the
   [browser-testing guide](browser-testing.md#test-tiers). Run
-  `uv run python scripts/run_test_tier.py smoke`. It runs on Chromium only.
+  `bun run --cwd frontend test:tier smoke`. It runs on Chromium only.
   Firefox and WebKit cases (`cross-engine` tier) are not part of the deploy
   gate, so a fault that shows only in those engines can arrive after a deploy.
   A full-browser fallback from selection is feedback, not a deploy blocker.
 - [ ] Push with the [deploy backup script](#backup-before-deploying), not by
-  hand. Its built-in checks run pytest and frontend checks, then it takes a
+  hand. It runs its built-in checks, then takes a
   fresh backup and shows the revision being replaced. It does not run the
   change selector or smoke tier.
 
@@ -148,8 +148,8 @@ bun --no-env-file frontend/scripts/deploy-backup.ts --backup-only      # backup,
 
 1. Pushing only works if `main` is an ancestor of the revision, and the
    working copy must match the revision except for Markdown edits.
-2. It runs its built-in checks first (format, lint, types, pytest, frontend
-   lint, type check and Vitest coverage). It does not run the change selector or smoke
+2. It runs its built-in checks first (format, lint, lint
+   rule tests, types and Vitest coverage). It does not run the change selector or smoke
    tier; complete those parts of the deploy gate above separately. `--browser`
    opts into all browser tests on Chromium and a failure stops that script run,
    but that run is not a deploy requirement. Any built-in check failure stops

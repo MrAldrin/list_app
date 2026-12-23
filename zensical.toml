@@ -83,4 +83,4 @@ language = "en"
 features = ["navigation.footer", "navigation.sections", "navigation.tracking", "navigation.top", "search.highlight"]
 font = false
 
-# build_docs_site.py generates redirects from excluded source paths; no file map to maintain.
+# build-docs-site.ts generates redirects from excluded source paths; no file map to maintain.

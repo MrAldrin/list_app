@@ -35,12 +35,12 @@ The Svelte app is served at `/`. One command builds it
 and starts the app with a separate test database:
 
 ```bash
-uv run python scripts/serve_svelte_local.py
+bun run --cwd frontend serve:phone
 ```
 
 - Stop the normal app first: both use port `8080`, the only port the firewall
   rules allow. If another workspace holds the port, the script stops and names
-  its process and workspace.
+  its process.
 - It prints the [HTTPS address](#https-on-the-phone) for the phone, or plain
   HTTP addresses if Tailscale Serve is not set up. Old `/app/...` addresses
   redirect to the same address at `/`.
@@ -57,7 +57,8 @@ uv run python scripts/serve_svelte_local.py
   list. Sample data is added once; the codes are reset on every run.
 - `--fresh` deletes the test database first. Use `--fresh --seed` on a new day,
   so the due dates count from today.
-- `--skip-build` reuses the last build; `--port` changes the port.
+- `--skip-build` reuses the last build; `--port` changes the port. Put options at
+  the end: `bun run --cwd frontend serve:phone --fresh --seed`.
 
 ## HTTPS on the phone
 
