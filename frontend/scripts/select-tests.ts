@@ -7,12 +7,10 @@ import { parseArgs } from 'node:util';
 import { playwright } from './test-tier';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const DOCS_TEST = 'frontend/scripts/build-docs-site.test.ts';
 
 // Explicit starting sets. An area that is not listed runs everything; nothing is guessed.
 export const SCRIPTS: Record<string, string> = {
 	'frontend/scripts/backup-snapshot.js': 'frontend/scripts/deploy-backup.test.ts',
-	'frontend/scripts/build-docs-site.ts': DOCS_TEST,
 	'frontend/scripts/deploy-backup.ts': 'frontend/scripts/deploy-backup.test.ts',
 	'frontend/scripts/seed-test-data.ts': 'frontend/scripts/seed-test-data.test.ts',
 	'frontend/scripts/serve-local.ts': 'frontend/scripts/serve-local.test.ts'
@@ -76,8 +74,7 @@ function testsFor(name: string): string[] | undefined {
 	if (THEME_SOURCES.has(name)) return THEME_TESTS;
 	if (/^frontend\/(src\/.+|scripts\/[^/]+)\.test\.ts$/.test(name)) return [name];
 	if (/^frontend\/browser-tests\/[^/]+\.spec\.ts$/.test(name)) return [name];
-	if (/^docs\/background\/.+\.md$/.test(name)) return [];
-	if (/^(docs\/.+|README|ARCHITECTURE)\.md$/.test(name)) return [DOCS_TEST];
+	if (/^(docs\/.+|README|ARCHITECTURE)\.md$/.test(name)) return [];
 	return undefined;
 }
 
@@ -95,7 +92,7 @@ export function select(changes: Change[], root = ROOT): Selection {
 		if (!found.every((test) => regularFileInside(root, test)))
 			return full(`Missing mapped test for ${name}`);
 		for (const test of found) tests.add(test);
-		reasons.push(`${name}: ${found.join(', ') || 'background prose only'}`);
+		reasons.push(`${name}: ${found.join(', ') || 'documentation only'}`);
 	}
 	return { mode: 'selected', tests: [...tests].sort(), reasons };
 }

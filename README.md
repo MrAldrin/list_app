@@ -72,10 +72,11 @@ and [deployment](docs/deployment.md) for hosting.
 | Path                               | Purpose                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------- |
 | `frontend/`                        | Svelte app and the Bun server (`src/lib/server/`).                         |
-| `frontend/scripts/`                | Database setup, deploy, phone serving, test data, docs preview and icons.  |
+| `frontend/scripts/`                | Database setup, deploy, phone serving, test data and icons.                |
 | `frontend/browser-tests/`          | Real-browser suite.                                                        |
 | `frontend/android-tests/`          | Android emulator suite.                                                    |
 | `docs/`                            | Current behavior, contracts and guides. Start at the [hub](docs/index.md). |
+| `docs-site/`                       | Builds the [documentation site](docs/development.md#documentation-site).   |
 | `plans/`                           | The [task entry point](plans/backlog.md) and detail for larger items.      |
 
 [Architecture](ARCHITECTURE.md) · [Development guide](docs/development.md) ·

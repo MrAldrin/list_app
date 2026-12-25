@@ -1,0 +1,5 @@
+{
+	"extends": "astro/tsconfigs/strictest",
+	"compilerOptions": { "types": ["bun"], "exactOptionalPropertyTypes": false },
+	"include": [".astro/types.d.ts", "*.ts", "src/*.ts"]
+}

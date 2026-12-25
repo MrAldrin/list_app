@@ -1,0 +1,20 @@
+{
+	"name": "listr-docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun sync.ts && astro dev",
+		"build": "bun sync.ts && astro build && bun check-site.ts",
+		"preview": "astro preview",
+		"check": "tsc --noEmit",
+		"publish": "bun publish.ts"
+	},
+	"dependencies": {
+		"@astrojs/starlight": "0.43.4",
+		"astro": "7.5.3"
+	},
+	"devDependencies": {
+		"@types/bun": "1.5.0",
+		"typescript": "7.1.2"
+	}
+}

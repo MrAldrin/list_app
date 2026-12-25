@@ -26,11 +26,11 @@ Give each fact one home. Link to it instead of copying it.
 - `docs/`: current behavior, contracts, and operational guides. Update the
   affected docs when behavior changes. `docs/scope.md` is the standing scope.
   Start readers at [`docs/index.md`](docs/index.md).
-- The root [`ARCHITECTURE.md`](ARCHITECTURE.md) is authoritative. The Zensical
-  preview reads it directly; it does not maintain a second copy. The
-  [development guide's local preview](docs/development.md#documentation-preview-local-only) explains
-  the commands and content/privacy limits. Preview configuration does not grant
-  permission to publish.
+- `docs-site/` builds a [searchable site](docs/development.md#documentation-site)
+  from these files; there is no second copy to maintain. When you add, rename or
+  remove a guide, update `docs-site/pages.ts`, and run `bun run build` in
+  `docs-site/` to check every link. Do not list plans, agent rules or background
+  files there. Never write private addresses in any file.
 - `docs/background/`: evidence and reasoning behind current docs, such as
   investigations, measurements, and audit logs. These files may be long. They
   are never the primary source for current behavior; current docs link to them.

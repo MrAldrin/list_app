@@ -17,3 +17,4 @@ frontend/build
 frontend/build-ts
 frontend/.svelte-kit
 frontend/coverage
+docs-site/

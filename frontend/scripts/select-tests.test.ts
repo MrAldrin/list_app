@@ -48,12 +48,12 @@ it('maps only to files that exist in this repository', () => {
 	expect(mapped.filter((name) => !existsSync(path.join(repository, name)))).toEqual([]);
 });
 
-it('selects the test of a script, a changed test itself, and nothing for background prose', () => {
+it('selects the test of a script, a changed test itself, and nothing for documentation', () => {
 	expect(changed(deploy)).toMatchObject({ mode: 'selected', tests: [SCRIPTS[deploy]] });
 	for (const name of ['frontend/browser-tests/theme.spec.ts', SCRIPTS[deploy], THEME_TESTS[0]])
 		expect(changed(name)).toMatchObject({ mode: 'selected', tests: [name] });
-	expect(changed('docs/background/note.md')).toMatchObject({ mode: 'selected', tests: [] });
-	expect(changed('docs/testing.md').tests).toEqual(['frontend/scripts/build-docs-site.test.ts']);
+	for (const name of ['docs/background/note.md', 'docs/testing.md'])
+		expect(changed(name)).toMatchObject({ mode: 'selected', tests: [] });
 });
 
 it('joins the sets of two areas and keeps all engines and both locks', () => {

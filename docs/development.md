@@ -1,123 +1,87 @@
 # Development guide
 
-How to run, develop and test ListR on your own computer. The
-[README](../README.md) introduces the app.
-
-Scope and approval rules: [scope](scope.md). Task status lives in local
-[Beads](beads.md); the [backlog entry point](../plans/backlog.md#current-focus)
-links the agenda. Native Ready does not approve work.
+How to run, change and check ListR on your own computer.
 
 ## Local setup
 
-Use Node 24 via [fnm](https://github.com/Schniz/fnm), plus Bun for package
-installation, builds and tools. Use the Bun version and setup in the
-[frontend guide](../frontend/README.md#setup).
-From the repository root:
+You need Node 24, for example through [fnm](https://github.com/Schniz/fnm), and
+[Bun](https://bun.sh). The [frontend guide](../frontend/README.md#setup) names the
+exact Bun version. From the repository root:
 
 ```bash
 cp .env.example .env
 (cd frontend && fnm use && bun install --frozen-lockfile)
 ```
 
-If you already have a `.env`, keep it instead of running the copy command.
-Edit `.env` and replace the required placeholder. Generate a random value
-with:
+Skip the copy if you already have a `.env`. Then replace the placeholder for
+`APP_PASSWORD` in it. This makes a random value:
 
 ```bash
 openssl rand -base64 32
 ```
 
-- `APP_PASSWORD`: admin password and initial password for the default `Home` room.
-  Changing it later does not change existing room passwords.
-- `.env` is ignored by version control. Never commit passwords, keys, or databases.
+`APP_PASSWORD` is the admin password. It is also the first password of the default
+`Home` room. Changing it later does not change room passwords. Never commit
+passwords, keys or databases.
+
+Then follow the [quick start](../README.md#run-it-yourself) to create a database
+and start the app. To restart the server, repeat only its last command.
 
 ### New jj workspace
 
-A jj workspace gets its own copy of tracked files only. Ignored files such as
-`.env` and `list.db` are not copied:
+A new workspace gets tracked files only. Set up the rest yourself:
 
-- `.env`: share the main workspace's file with a symlink. From the new workspace:
+- **`.env`:** link to the main workspace's file, from the new workspace:
 
   ```bash
   ln -s ../list_app/.env .env
   ```
 
-- `frontend/node_modules`: run `bun install --frozen-lockfile` in `frontend/`.
-  `frontend/build-ts/` is also not copied; build it again (see below).
-- Keep a separate test database in `local_only/`. Never share a live database.
+- **Packages and build:** run `bun install --frozen-lockfile` and
+  `bun run build:ts` in `frontend/`.
+- **Database:** make a separate one in `local_only/`. Never share a live database.
 
-Testing on a phone before deploying is optional and rarely needed; see
-[phone testing](local-network-testing.md).
+## Change the app
 
-## Start the app
+Keep the Bun server running on port 8080 and run `bun run dev` in `frontend/`.
+Open <http://localhost:5173/>. The browser updates as you edit. After a change to
+server code, build and restart the server.
 
-Follow the [quick start](../README.md#run-it-yourself). The database tool
-requires an absolute path and refuses to overwrite an existing file. To
-restart the server, repeat only the last command. Admin access does not
-grant room access. Use `LISTR_TS_PORT` to change the local port.
+- To use the app on a real phone, see [phone testing](local-network-testing.md).
+- After a change to `frontend/install/icon.svg`, run `bun run icons`.
+- The [Allium specs](../specs/README.md) describe the intended behavior.
 
-## Develop the frontend
-
-For live browser edits, keep the Bun server on port 8080 and run
-`bun run dev` in `frontend/`. Open <http://localhost:5173/>.
-Setup and checks: [frontend guide](../frontend/README.md).
-
-To try the built app on a phone with a test database, run
-`bun run --cwd frontend serve:phone`
-([phone testing](local-network-testing.md)).
-
-## Tests and code checks
+## Check the app
 
 ```bash
 cd frontend
-bun run test           # all Vitest tests: app, server and tools
+bun run test           # app, server and tool tests
 bun run test:coverage  # the same, with the coverage limits
 bun run lint
 bun run check          # types
 ```
 
-Follow the [app check rules](../AGENTS.md#app-quality-checks). Tests provide
-their own credentials and databases; they do not need your real passwords.
+The tests make their own passwords and databases. All checks are listed in the
+[frontend guide](../frontend/README.md#checks). [Testing](testing.md) explains
+which ones to run.
 
-Real-browser tests (Chromium, Firefox and WebKit) are a separate suite. Setup,
-commands, coverage and diagnostics: [browser testing](browser-testing.md).
+## Documentation site
 
-The app icons in `frontend/install/icons/` come from `frontend/install/icon.svg`.
-After a change to that file, run `bun run icons`.
-
-## Behavior specs
-
-The [Allium specs](../specs/README.md) describe the app's behavior and show how
-to check it.
-
-## Documentation preview (local only)
-
-Zensical builds the maintained Markdown directly, including the root
-`ARCHITECTURE.md`; there is no second architecture copy. The generator
-runs through `uvx`, so install
-[uv](https://docs.astral.sh/uv/getting-started/installation/) first; nothing else
-here needs it. Then build and serve the preview from the repository root:
+The site is built from the Markdown files in this repository with
+[Astro Starlight](https://starlight.astro.build/). `docs-site/pages.ts` lists the
+published pages. Other files, such as plans and agent rules, are never published.
+Links to them go to GitHub. Never put private addresses or passwords in any file.
 
 ```bash
-bun run --cwd frontend docs:build --serve
+cd docs-site
+bun install --frozen-lockfile
+bun run dev      # live preview
+bun run build    # build, then check every link
+bun run publish  # build, check and copy to the home server
 ```
 
-Open <http://127.0.0.1:8000/>. Stop the local server with Ctrl-C. The build
-tool makes a temporary staging tree of individual file symlinks to the
-allowed maintained documentation sources. It builds the site from that tree.
-It does not copy or move the maintained source files. The tool rejects unsafe
-source/output paths and symlinks. It discovers excluded pages, writes
-fragment-free redirects, and checks generated links. Treat `zensical.toml` as
-trusted project code; its exclusions are not a security boundary. Review
-generated output after changing preview configuration or source files. The
-`site/` directory is ignored. The preview excludes
-`docs/local-network-testing.md` and all of `docs/background/`; source files stay
-unchanged. Links to excluded pages redirect to a site-specific exclusions
-notice. Other operational guides and planning proposals remain included. This
-local preview is not approval to publish or expose the site. See the hub for
-content and privacy limits.
+After you edit a page, run `bun run dev` again to load the change. Search works
+only after `bun run build`; `bun run preview` shows that version.
 
-The preview is a manual snapshot. After you edit documentation or its
-configuration, stop the server, run the command again and reload the
-browser page. The local HTTP server does not watch maintained sources or rebuild
-the preview automatically.
+The site is published at `/listr-docs/` on the home server, for devices on the
+private network only. The previous version stays there as `listr-docs.previous`.
