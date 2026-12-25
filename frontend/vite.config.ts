@@ -29,7 +29,10 @@ export default defineConfig(({ mode }) => ({
 			serviceWorker: { register: false },
 			// The worker serves the root shell at deep links too. Its assets must
 			// resolve from the origin, not the location of the current page.
-			paths: { relative: mode !== 'typescript-server' }
+			paths: { relative: mode !== 'typescript-server' },
+			// Put a page's styles inside its HTML. One phone opened an invitation
+			// link without loading the linked style files, so the page was unstyled.
+			inlineStyleThreshold: Infinity
 		})
 	],
 	server: {
