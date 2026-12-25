@@ -60,6 +60,8 @@
 	const dueLabel = $derived(dueTag(itemDueGroup(item, dueClock.now, zone) ?? 'later'));
 	/** One letter (or two or three, where tags look alike) per list tag, in the same order. */
 	const letters = $derived(tagLetters(listTags));
+	const hasTags = $derived(tagSettings.show_on_items && listTags.length > 0);
+	const hasControls = $derived(showQuantity || hasTags || showDelete);
 </script>
 
 <div class="row" class:done={item.done}>
@@ -81,72 +83,80 @@
 				<span class="visually-hidden">(has notes)</span>
 			</span>
 		{/if}
-		{#if badge}
-			<span class="badge">{badge}</span>
-		{/if}
-		{#if item.date}
-			<span class="date">{formatItemDate(displayDate ?? item.date)}</span>
-		{/if}
-		{#if dueLabel}
-			<span class="due {dueLabel.tone}">{dueLabel.text}</span>
+		{#if badge || item.date}
+			<span class="extra">
+				{#if badge}
+					<span class="badge">{badge}</span>
+				{/if}
+				{#if item.date}
+					<span class="date">{formatItemDate(displayDate ?? item.date)}</span>
+				{/if}
+				{#if dueLabel}
+					<span class="due {dueLabel.tone}">{dueLabel.text}</span>
+				{/if}
+			</span>
 		{/if}
 	</button>
 	{#if unsent}
 		<UnsentMark />
 	{/if}
-	{#if showQuantity}
-		<div class="qty" role="group" aria-label="Quantity of {item.name}">
-			<button
-				type="button"
-				aria-label="Less {item.name}"
-				disabled={!canEdit || item.quantity <= 1}
-				onclick={() => onQuantity(-1)}
-			>
-				<Icon name="remove" />
-			</button>
-			<span class="count">{item.quantity}</span>
-			<button
-				type="button"
-				aria-label="More {item.name}"
-				disabled={!canEdit}
-				onclick={() => onQuantity(1)}
-			>
-				<Icon name="add" />
-			</button>
-		</div>
-	{/if}
-	{#if tagSettings.show_on_items && listTags.length > 0}
-		<div class="tags">
-			{#each listTags as tag, index (tag)}
-				{@const on = item.tags.includes(tag)}
-				{#if on || !tagSettings.only_item_tags}
+	{#if hasControls}
+		<div class="controls">
+			{#if showQuantity}
+				<div class="qty" role="group" aria-label="Quantity of {item.name}">
 					<button
-						class="tag"
-						class:on
-						style:--tag={tagColor(tagSettings, tag)}
 						type="button"
-						aria-label="{tag} tag for {item.name}"
-						aria-pressed={on}
-						disabled={!canEdit}
-						title={tag}
-						onclick={() => onTag(tag)}
+						aria-label="Less {item.name}"
+						disabled={!canEdit || item.quantity <= 1}
+						onclick={() => onQuantity(-1)}
 					>
-						<span class="letter">{letters[index]}</span>
+						<Icon name="remove" />
 					</button>
-				{/if}
-			{/each}
+					<span class="count">{item.quantity}</span>
+					<button
+						type="button"
+						aria-label="More {item.name}"
+						disabled={!canEdit}
+						onclick={() => onQuantity(1)}
+					>
+						<Icon name="add" />
+					</button>
+				</div>
+			{/if}
+			{#if hasTags}
+				<div class="tags">
+					{#each listTags as tag, index (tag)}
+						{@const on = item.tags.includes(tag)}
+						{#if on || !tagSettings.only_item_tags}
+							<button
+								class="tag"
+								class:on
+								style:--tag={tagColor(tagSettings, tag)}
+								type="button"
+								aria-label="{tag} tag for {item.name}"
+								aria-pressed={on}
+								disabled={!canEdit}
+								title={tag}
+								onclick={() => onTag(tag)}
+							>
+								<span class="letter">{letters[index]}</span>
+							</button>
+						{/if}
+					{/each}
+				</div>
+			{/if}
+			{#if showDelete}
+				<button
+					class="delete"
+					type="button"
+					aria-label="Delete {item.name}"
+					disabled={!canEdit}
+					onclick={onDelete}
+				>
+					<Icon name="delete" />
+				</button>
+			{/if}
 		</div>
-	{/if}
-	{#if showDelete}
-		<button
-			class="delete"
-			type="button"
-			aria-label="Delete {item.name}"
-			disabled={!canEdit}
-			onclick={onDelete}
-		>
-			<Icon name="delete" />
-		</button>
 	{/if}
 </div>
 
@@ -156,8 +166,9 @@
 	.row {
 		--row: var(--touch);
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.25rem;
+		column-gap: 0.25rem;
 		min-height: var(--row);
 		border-bottom: 1px solid var(--border);
 	}
@@ -183,6 +194,17 @@
 		cursor: pointer;
 	}
 
+	/* Quantity, tags and delete. They move to a second line when the name
+	   would get less than 3rem, for example with large text. */
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0 0.25rem;
+		margin-left: auto;
+	}
+
 	/* The name is a button that fills the row, so it is easy to tap. */
 	/* Buttons are 44px high by default; here they fit the shorter row. */
 	.name,
@@ -192,11 +214,13 @@
 	}
 
 	.name {
-		flex: 1;
+		flex: 1 1 3rem;
 		min-width: 0;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.25rem;
+		align-content: center;
+		column-gap: 0.25rem;
 		padding: 0 0.25rem;
 		text-align: left;
 	}
@@ -220,6 +244,16 @@
 		flex-shrink: 0;
 		color: var(--text-muted);
 		transform: scale(0.75);
+	}
+
+	/* Quantity and date: after the name, or below it when both do not fit. */
+	.extra {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		max-width: 100%;
+		overflow: hidden;
+		white-space: nowrap;
 	}
 
 	/* A small grey box with − count +, like NiceGUI: compact, so the name
@@ -282,10 +316,10 @@
 		color: var(--text);
 	}
 
-	/* The icons are 24px; a bit smaller fits the box. */
+	/* The icons are 1.5rem; a bit smaller fits the box. */
 	.qty :global(svg) {
-		width: 18px;
-		height: 18px;
+		width: 1.125rem;
+		height: 1.125rem;
 	}
 
 	/* One digit wide; 10 and above make the box a little wider. Tabular
@@ -321,13 +355,13 @@
 	/* The round letter: outlined, filled when the item has the tag. */
 	.letter {
 		box-sizing: border-box;
-		min-width: 26px;
-		height: 26px;
+		min-width: 1.625rem;
+		height: 1.625rem;
 		padding: 0 0.1875rem;
 		display: grid;
 		place-items: center;
 		border: 1.5px solid var(--tag);
-		border-radius: 13px;
+		border-radius: 999px;
 		font-size: 0.8rem;
 		font-weight: 700;
 	}

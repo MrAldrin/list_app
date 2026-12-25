@@ -37,8 +37,11 @@
 </svg>
 
 <style>
+	/* In rem, so icons grow with the text beside them. */
 	svg {
 		display: block;
+		width: 1.5rem;
+		height: 1.5rem;
 		flex-shrink: 0;
 	}
 </style>

@@ -37,6 +37,8 @@
 
 <style>
 	fieldset {
+		/* Browsers make a fieldset at least as wide as its content. */
+		min-width: 0;
 		border: 0;
 		padding: 0;
 		margin: 0 0 0.5rem;
@@ -72,19 +74,21 @@
 		accent-color: var(--primary);
 	}
 	.name {
-		flex: 1;
-		min-width: 0;
+		flex: 1 0 auto;
 		text-align: left;
 		font-weight: 500;
 	}
+	/* Gets narrower when large text leaves little room. */
 	.swatches {
-		flex: none;
+		flex: 0 1 auto;
+		min-width: 0;
 		display: flex;
 		border: 1px solid var(--control-border);
 		border-radius: 4px;
 		overflow: hidden;
 	}
 	.swatches span {
+		flex: 0 1 1rem;
 		width: 1rem;
 		height: 1.5rem;
 	}

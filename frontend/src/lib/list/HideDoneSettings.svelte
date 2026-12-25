@@ -132,11 +132,15 @@
 		color: var(--text-muted);
 	}
 
-	/* A segmented control: three joined buttons, the chosen one filled. */
+	/* A segmented control: three joined buttons, the chosen one filled. The
+	   gaps show the background as lines, also when large text wraps them. */
 	.modes {
 		display: flex;
 		flex-wrap: wrap;
+		gap: 1px;
+		width: fit-content;
 		border: 1px solid var(--primary);
+		background: var(--primary);
 		border-radius: var(--radius);
 		overflow: hidden;
 	}
@@ -145,14 +149,12 @@
 		display: grid;
 		place-items: center;
 		min-height: var(--touch);
+		flex: 1 0 auto;
 		padding: 0 0.75rem;
+		background: var(--surface);
 		color: var(--primary);
 		font-weight: 500;
 		cursor: pointer;
-	}
-
-	.modes label + label {
-		border-left: 1px solid var(--primary);
 	}
 
 	.modes .selected {

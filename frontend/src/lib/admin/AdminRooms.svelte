@@ -87,24 +87,26 @@
 		{#each rooms as room (room.slug)}
 			<li class="card list-row">
 				<a class="list-row-link" href={adminRoomHref(room.slug)}><span>{room.name}</span></a>
-				<button
-					class="icon"
-					type="button"
-					aria-label="Reset password of {room.name}"
-					onclick={() => (resetting = room)}
-				>
-					<Icon name="key" />
-					Reset password
-				</button>
-				<button
-					class="icon delete"
-					type="button"
-					aria-label="Delete room {room.name}"
-					onclick={() => (deleting = room)}
-				>
-					<Icon name="delete" />
-					Delete
-				</button>
+				<div class="buttons">
+					<button
+						class="icon"
+						type="button"
+						aria-label="Reset password of {room.name}"
+						onclick={() => (resetting = room)}
+					>
+						<Icon name="key" />
+						Reset password
+					</button>
+					<button
+						class="icon delete"
+						type="button"
+						aria-label="Delete room {room.name}"
+						onclick={() => (deleting = room)}
+					>
+						<Icon name="delete" />
+						Delete
+					</button>
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -161,6 +163,22 @@
 	.empty {
 		font-style: italic;
 		text-align: center;
+	}
+
+	/* With large text the buttons move to a second line under the name. */
+	li {
+		flex-wrap: wrap;
+	}
+
+	li a {
+		flex-basis: 5rem;
+	}
+
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		margin-left: auto;
 	}
 
 	/* Icon and text; the text keeps the button easy to understand and to hit. */

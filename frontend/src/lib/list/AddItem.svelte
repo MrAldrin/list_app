@@ -226,6 +226,7 @@
 		padding: 0 0 0 0.75rem;
 		border: 1px solid var(--control-border);
 		border-radius: calc(var(--touch) / 2);
+		container-type: inline-size;
 		background: var(--surface);
 		box-shadow: var(--shadow);
 	}
@@ -241,6 +242,22 @@
 		padding-left: 0.25rem;
 		border: 0;
 		background: transparent;
+	}
+
+	/* With large text the hint would be cut off: it stays small and the
+	   search icon gives up its place. */
+	input::placeholder {
+		font-size: min(1em, 16px);
+	}
+
+	@container (max-width: 12rem) {
+		.search-icon {
+			display: none;
+		}
+
+		input {
+			padding-inline: 0;
+		}
 	}
 
 	/* No focus ring: the caret and the open suggestions show focus. */

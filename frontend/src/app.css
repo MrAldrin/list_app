@@ -41,8 +41,9 @@
 	--tag-text: #ffffff;
 
 	--radius: 10px;
-	/* Apple and Google advise touch targets of at least 44px. */
-	--touch: 44px;
+	/* Apple and Google advise touch targets of at least 44px. They grow with
+	   the phone's text size, up to 56px so a row keeps room for its text. */
+	--touch: clamp(44px, 2.75rem, 56px);
 	--toast-gap: 0.5rem;
 	--gap: 0.75rem;
 
@@ -343,8 +344,9 @@ body {
 	padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 	background: var(--bg);
 	color: var(--text);
-	/* 16px or more stops iPhone Safari from zooming into input fields. */
-	font-size: 16px;
+	/* 1rem follows the phone's text size. 16px or more stops iPhone Safari
+	   from zooming into input fields. */
+	font-size: max(16px, 1rem);
 }
 
 h1,
@@ -364,6 +366,8 @@ h1 {
 
 form {
 	display: grid;
+	/* May shrink below its widest control, so nothing leaves the screen. */
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--gap);
 }
 
@@ -535,6 +539,8 @@ input[role='switch']:checked::before {
 	margin: 0;
 	padding: 0;
 	display: grid;
+	/* May shrink below the longest name, so "…" can work. */
+	grid-template-columns: minmax(0, 1fr);
 	gap: 0.5rem;
 }
 

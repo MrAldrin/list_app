@@ -27,6 +27,18 @@ keyboard is open, the box covers only the part of the screen that you can see.
   scrolling. If iOS still moves the view, the box follows it.
 - The cost: pull-to-refresh and Safari's shrinking toolbar do not work here.
 
+## Larger text
+
+Text, icons and buttons grow together when the browser uses a larger text size.
+
+- Use `rem` (a size that follows the browser's text size) for text, icons and
+  spaces. Use `--touch` for the size of anything to tap: 44 to 56 px.
+- When a list row gets too narrow, its quantity, tags and delete button move to a
+  second line. The date moves below the name.
+- `browser-tests/text-size.spec.ts` opens every main screen at 16, 20 and 24 px and
+  finds controls that overlap, get cut off or leave the screen. Set `TEXT_LOOK` to a
+  folder to save the pictures.
+
 ## The top of the screen
 
 iOS 26 blurs the top of the screen unless the page has a solid colour there. It

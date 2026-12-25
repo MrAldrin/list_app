@@ -113,7 +113,8 @@
 	h1 {
 		flex: 1;
 		min-width: 0;
-		font-size: 1.5rem;
+		/* Already large: it stops growing at 28px, so the name keeps its room. */
+		font-size: min(1.5rem, 28px);
 	}
 
 	/* The name and chevron button. It shrinks and ends the name with "…". */
