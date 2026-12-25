@@ -42,12 +42,7 @@ export {
 	type ConnectionStatus
 } from './status';
 export { RoomStore } from './room-store.svelte';
-export {
-	filterVisibleItems,
-	countHiddenChecked,
-	DEFAULT_HIDE_DONE,
-	MAX_HIDE_DONE_COUNT
-} from './visibility';
+export { filterVisibleItems, DEFAULT_HIDE_DONE, MAX_HIDE_DONE_COUNT } from './visibility';
 export {
 	ITEM_SORTS,
 	itemSortChoice,

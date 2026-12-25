@@ -7,7 +7,6 @@
 <script lang="ts">
 	import { PERSONAL_REMINDER_SETTINGS_ENABLED } from '#lib/reminders/personal-reminders.ts';
 	import {
-		countHiddenChecked,
 		type HideDone,
 		type Item,
 		type ItemSortChoice,
@@ -44,8 +43,8 @@
 		saveShowQuantities
 	} from './items.ts';
 	import { activeFilters } from './tags.ts';
-	import { HOLD_MS } from './hold-order.ts';
-	import { visibleItems as rowsToShow } from './visible-items.ts';
+	import { HIDE_HOLD_MS, HOLD_MS } from './hold-order.ts';
+	import { visibleItems as rowsToShow, withHeldItems } from './visible-items.ts';
 	import { flip } from 'svelte/animate';
 
 	let {
@@ -108,7 +107,8 @@
 	const filterTags = $derived(activeFilters(chosenTags, list.tags));
 	/**
 	 * Rows checked or unchecked lately keep their place on screen until the
-	 * taps settle (`HOLD_MS` after the last one). `shown` is the order on
+	 * taps settle (`HOLD_MS` after the last one, or `HIDE_HOLD_MS` when checked
+	 * items are hidden). `shown` is the order on
 	 * screen when the hold began, and `uids` are the held rows.
 	 */
 	let hold = $state.raw<{ listUid: string; shown: string[]; uids: Set<string> } | null>(null);
@@ -117,14 +117,14 @@
 
 	/** Keeps a checked or unchecked row in place, and waits for the taps to settle. */
 	function holdRow(uid: string) {
-		const current = hold?.listUid === list.uid ? hold : null;
-		const shown = current?.shown ?? visibleItems.map((item) => item.uid);
-		hold = { listUid: list.uid, shown, uids: new Set([...(current?.uids ?? []), uid]) };
+		const shown = currentHold?.shown ?? visibleItems.map((item) => item.uid);
+		hold = { listUid: list.uid, shown, uids: new Set([...(currentHold?.uids ?? []), uid]) };
 		clearTimeout(settleTimer);
-		settleTimer = setTimeout(() => (hold = null), HOLD_MS);
+		const wait = list.hide_done.mode === 'all' ? HIDE_HOLD_MS : HOLD_MS;
+		settleTimer = setTimeout(() => (hold = null), wait);
 	}
 
-	/** Ends the hold at once, for a change the user asked for (sort, filter). */
+	/** Ends the hold at once, for a change the user asked for (sort, filter, hiding). */
 	function releaseRows() {
 		clearTimeout(settleTimer);
 		hold = null;
@@ -142,10 +142,14 @@
 		const timer = setInterval(() => (now = new Date()), 60_000);
 		return () => clearInterval(timer);
 	});
-	// Checked items the hide-done rule hides (not search or tag filters).
-	const hiddenChecked = $derived(
-		countHiddenChecked(room.store.itemsOf(list.uid), list.hide_done, now)
-	);
+	const currentHold = $derived(hold?.listUid === list.uid ? hold : null);
+	// Checked items the hide-done rule hides (not search or tag filters). Only
+	// checked items are ever hidden, and a held row still shows.
+	const hiddenChecked = $derived.by(() => {
+		const all = room.store.itemsOf(list.uid);
+		const kept = room.store.visibleItemsOf(list.uid, now);
+		return all.length - withHeldItems(all, kept, currentHold?.uids).length;
+	});
 	const hiddenText = $derived(
 		`${hiddenChecked} ${hiddenChecked === 1 ? 'checked item' : 'checked items'} hidden`
 	);
@@ -161,7 +165,7 @@
 			filtersBySearch: room.store.unconfirmedView,
 			tags: filterTags,
 			sort: itemSort,
-			hold: hold?.listUid === list.uid ? hold : null
+			hold: currentHold
 		})
 	);
 
@@ -340,6 +344,7 @@
 	}
 
 	function setHideDone(target: List, changes: Partial<HideDone>) {
+		releaseRows();
 		void room.setVisibility(target, changes);
 	}
 

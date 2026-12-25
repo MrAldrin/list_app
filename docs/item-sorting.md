@@ -20,7 +20,8 @@ Picking a new **Sort** starts it in its default order. The pairs live in `ITEM_S
   order.
 - After you check or uncheck a row, it stays where it is until 1.5 s after your
   last tap. Then it slides to its place, and other rows take the free places in
-  the usual order. A new sort or tag filter applies at once.
+  the usual order. A new sort or tag filter applies at once. When checked items
+  are hidden, [the row stays longer](checked-item-visibility.md).
 - Ties are broken by name A–Z, so rows do not jump around.
 - **Date** is the optional date on an item. Items with a date come first in both directions. Items without a date come last, by name.
 - **Added** counts from the last add. See what counts as an add in the [JSON

@@ -6,10 +6,12 @@ appear. Hidden items still match Add/Search suggestions. Adding a hidden checked
 item again unchecks and reveals that same item. Turn **Hide checked-off items**
 off to see every item.
 
-- **Hide checked-off items** starts off. Turn it on to hide every checked item immediately.
+- **Hide checked-off items** starts off. Turn it on to hide checked items.
 - With hiding on, the options appear as rows under the **Hide checked-off
   items** switch. A single-choice toggle selects one mode:
-  - **All** (default) hides every checked item.
+  - **All** (default) hides every checked item. An item you check stays in its
+    place, with its check mark, until 5 s after your last tap. Tap it again to
+    undo a mistake.
   - **After X days** shows checked items until X full 24-hour periods have passed since each was checked; default X is **7**.
   - **Keep last X** shows the X most recently checked items, regardless of age; default X is **10**. This counts across the entire list, even when a tag filter is active.
 - Both counters accept whole numbers from 1 through 100,000. Use **All** to hide

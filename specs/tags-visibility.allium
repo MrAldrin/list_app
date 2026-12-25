@@ -165,7 +165,8 @@ surface ListView {
         -- without resetting the others. Turning hiding on selects All;
         -- turning it off keeps the counters for later.
         -- Unchecked items always pass this filter. Off shows all; All hides
-        -- all checked items. Age hides a checked item when its known time
+        -- all checked items, but a row checked here stays in place until
+        -- 5 seconds after the last check or uncheck. Age hides a checked item when its known time
         -- is at least the chosen number of full days old. Unknown times
         -- stay visible in Age. Recent keeps the newest checked items,
         -- newest time first, unknown times last, ties by descending UID.

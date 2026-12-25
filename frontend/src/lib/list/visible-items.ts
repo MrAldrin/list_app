@@ -24,10 +24,26 @@ export interface VisibleItemsInput {
 	hold: { shown: readonly string[]; uids: ReadonlySet<string> } | null;
 }
 
+/**
+ * The items the hide-done rule keeps, plus the held rows: an item checked a
+ * moment ago stays until the hold ends, also when checked items are hidden.
+ */
+export function withHeldItems(
+	all: readonly Item[],
+	notHidden: readonly Item[],
+	held: ReadonlySet<string> | undefined
+): readonly Item[] {
+	if (!held) return notHidden;
+	const kept = new Set(notHidden.map((item) => item.uid));
+	return all.filter((item) => kept.has(item.uid) || held.has(item.uid));
+}
+
 /** The rows to show, in order. */
 export function visibleItems(input: VisibleItemsInput): Item[] {
 	const searching = input.filtersBySearch && input.searchText.trim() !== '';
-	const items = searching ? searchItems(input.all, input.searchText) : input.notHidden();
+	const items = searching
+		? searchItems(input.all, input.searchText)
+		: withHeldItems(input.all, input.notHidden(), input.hold?.uids);
 	// Sorted last, after the search and the tag filter (open items still first).
 	const sorted = sortItems(filterByTags(items, input.tags), input.sort);
 	return input.hold ? holdRowOrder(sorted, input.hold.shown, input.hold.uids) : sorted;

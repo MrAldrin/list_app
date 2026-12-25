@@ -6,6 +6,12 @@
 export const HOLD_MS = 1500;
 
 /**
+ * The longer wait when checked items are hidden ("All"): the row then goes
+ * away, so there is time to uncheck a wrong tap.
+ */
+export const HIDE_HOLD_MS = 5000;
+
+/**
  * The rows in the order to show. Rows in `held` keep the place they had in
  * `shown` (the order on screen when the hold began). The other rows fill the
  * remaining places in `sorted` order. A held row that is no longer listed is

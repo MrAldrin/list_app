@@ -102,6 +102,17 @@ describe('visibleItems', () => {
 		expect(rows.map((row) => row.uid)).toEqual([cake.uid, apple.uid, bread.uid]);
 	});
 
+	it('keeps a held row that the hide-done rule hides, in its place', () => {
+		const all = items({ name: 'apple' }, { name: 'bread', done: true }, { name: 'cake' });
+		const shown = all.map((item) => item.uid);
+		const notHidden = () => all.filter((item) => !item.done);
+		const held = visibleItems(
+			input({ all, notHidden, hold: { shown, uids: new Set([all[1].uid]) } })
+		);
+		expect(names(held)).toEqual(['apple', 'bread', 'cake']);
+		expect(names(visibleItems(input({ all, notHidden })))).toEqual(['apple', 'cake']);
+	});
+
 	it('returns an empty list for an empty list', () => {
 		expect(visibleItems(input())).toEqual([]);
 	});

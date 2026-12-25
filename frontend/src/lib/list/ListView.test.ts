@@ -19,7 +19,7 @@ import { readyRoom } from '#lib/test-support/room-fixture.ts';
 import { button, click, fill, rowNames, submit } from '#lib/test-support/dom.ts';
 import { toasts } from '#lib/ui/toasts.svelte.ts';
 import { MemoryQueueStorage } from '#lib/data/queue-storage.ts';
-import { HOLD_MS } from './hold-order.ts';
+import { HIDE_HOLD_MS, HOLD_MS } from './hold-order.ts';
 import { readyShare } from '#lib/test-support/share-fixture.ts';
 import SavedViewNotice from '#lib/ui/SavedViewNotice.svelte';
 import { IDBFactory } from 'fake-indexeddb';
@@ -708,6 +708,55 @@ it('extends hold until HOLD_MS after the last checkbox tap', async () => {
 		flushSync();
 		expect(rowNames(target)).toEqual(['zucchini', 'apple', 'milk']);
 		expect(fixture.api.sendOp).not.toHaveBeenCalled();
+	} finally {
+		await unmount(component);
+		fixture.room.release();
+		setDone.mockRestore();
+		vi.useRealTimers();
+		target.remove();
+	}
+});
+
+it('keeps a just-checked row until HIDE_HOLD_MS when checked items are hidden', async () => {
+	const list = makeList({ hide_done: { mode: 'all', age_days: 7, recent_count: 10 } });
+	const items = ['apple', 'milk', 'zucchini'].map((name) => makeItem(list.uid, { name }));
+	const fixture = await readyRoom(makeFeed({ full: true, lists: [list], items }), {
+		queueStorage: new MemoryQueueStorage()
+	});
+	await fixture.offline();
+	const setDone = vi.spyOn(fixture.room, 'setDone');
+	const target = document.createElement('div');
+	document.body.append(target);
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	const component = mount(ListHarness, { target, props: { room: fixture.room, uid: list.uid } });
+	const box = () => target.querySelector<HTMLInputElement>('input[aria-label="milk"]');
+	const tap = async () => {
+		box()!.click();
+		await setDone.mock.results.at(-1)!.value;
+		flushSync();
+	};
+	const wait = async (ms: number) => {
+		await vi.advanceTimersByTimeAsync(ms);
+		flushSync();
+	};
+	try {
+		flushSync();
+		await tap();
+		await wait(HIDE_HOLD_MS - 1);
+		expect(box()?.checked).toBe(true);
+		expect(rowNames(target)).toEqual(['apple', 'milk', 'zucchini']);
+		expect(target.textContent).not.toContain('hidden');
+
+		// A second tap undoes a mistake, and the row then stays.
+		await tap();
+		await wait(HIDE_HOLD_MS);
+		expect(box()?.checked).toBe(false);
+		expect(rowNames(target)).toEqual(['apple', 'milk', 'zucchini']);
+
+		await tap();
+		await wait(HIDE_HOLD_MS);
+		expect(rowNames(target)).toEqual(['apple', 'zucchini']);
+		expect(target.textContent).toContain('1 checked item hidden');
 	} finally {
 		await unmount(component);
 		fixture.room.release();
