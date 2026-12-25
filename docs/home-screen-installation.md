@@ -2,9 +2,10 @@
 
 ## How to install
 
-Open the room, sign in, then use **Add to Home Screen**. The room menu (⋮)
-has an **Add to Home Screen** entry with the steps. The icon then opens
-that room directly. On iOS 17.2+ the login cookie is usually copied into the
+Open the room, sign in, then use the browser's own **Add to Home Screen**. The
+room menu (⋮) has **How to add to home screen**. It shows the steps for the
+phone in use, with a picture of the browser's menu button; the other phone's
+steps are folded. The icon then opens that room directly. On iOS 17.2+ the login cookie is usually copied into the
 installed app, so no second sign-in is needed.
 
 - Installing from the room's password page also works, but the icon will still
@@ -12,6 +13,9 @@ installed app, so no second sign-in is needed.
 - Installing from any other page (root, public list, admin, invitation) gives an
   icon that opens `/`, which sends people to their last remembered room.
 - Expired, cleared, blocked or revoked logins always ask for the password again.
+
+The button names in the help come from the browsers and can change. Source for
+Android: [Chrome's help page](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid).
 
 ## Behavior
 

@@ -89,23 +89,20 @@ test(
 	}
 );
 
-test('room menu shows install help', async ({ server, openSession }) => {
-	const page = await openSession('phone', PHONE);
+test('room menu shows install help for this phone first', async ({ server, openSession }) => {
+	const page = await openSession('phone', {
+		...PHONE,
+		userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile Safari/537.36'
+	});
 	await signIn(page, server);
 	await page.getByRole('button', { name: 'Room menu' }).click();
-	await page.getByRole('button', { name: 'Add to Home Screen' }).click();
+	await page.getByRole('button', { name: 'How to add to home screen' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add ListR to your home screen' });
 	await expect(dialog).toBeVisible();
-	for (const text of [
-		'Safari recommended',
-		'Chrome recommended',
-		'Open as Web App',
-		'Install app',
-		'install while viewing your room, not a list',
-		'one app identity'
-	]) {
-		await expect(dialog.getByText(text)).toBeVisible();
-	}
+	await expect(dialog.getByText('Not the ⋮ in ListR')).toBeVisible();
+	await expect(dialog.getByText('Add to Home Screen', { exact: true })).toBeHidden();
+	await dialog.getByText('iPhone or iPad (Safari)').click();
+	await expect(dialog.getByText('Add to Home Screen', { exact: true })).toBeVisible();
 	// Long help scrolls inside the dialog on a phone; Close is reachable.
 	await dialog.getByRole('button', { name: 'Close' }).click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -68,6 +68,12 @@ test('phone look', { tag: '@phone-look' }, async ({ server, openSession }) => {
 	await page.goto(roomAppUrl(server));
 	await page.getByRole('button', { name: 'Room menu' }).click();
 	await shot(page, '06-room-menu');
+	// The help shows the steps for the phone in use; the test browser names none.
+	await page.evaluate(() =>
+		Object.defineProperty(navigator, 'userAgent', { value: 'Android', configurable: true })
+	);
+	await page.getByRole('button', { name: 'How to add to home screen' }).click();
+	await shot(page, '08-home-screen-help');
 
 	await page.goto(appUrl(server, 'admin'));
 	await adminSignIn(page, server);

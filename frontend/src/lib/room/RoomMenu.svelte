@@ -67,7 +67,8 @@
 <MenuButton label="Room menu">
 	{#snippet children(close)}
 		<button type="button" onclick={() => share(close)}>Share Room</button>
-		<button type="button" onclick={() => choose(close, 'install')}>Add to Home Screen</button>
+		<button type="button" onclick={() => choose(close, 'install')}>How to add to home screen</button
+		>
 		{#if PERSONAL_REMINDER_SETTINGS_ENABLED}
 			<button type="button" onclick={() => choose(close, 'reminders')}>Personal reminders</button>
 			<button type="button" onclick={() => choose(close, 'reminder-policy')}
