@@ -1,3 +1,9 @@
+<!--
+	The offline notice. On a list it is a small label that floats below the fixed
+	top bar, in the same place as the connection status (which hides meanwhile).
+	It takes no room there: rows that move when the connection drops make a tap
+	hit the wrong item. Pages without that bar show it in the page.
+-->
 <script lang="ts">
 	import { offlineNoticeText, SAVED_VIEW_NOTICE_DELAY, type RoomHandle } from '#lib/data/index.ts';
 
@@ -46,6 +52,26 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	:global(.screen:has(.list-top-bar)) .saved-notice {
+		position: fixed;
+		/* The same place as ConnectionStatus.svelte; the reasons are there. */
+		top: calc(var(--keyboard-top, 0px) + env(safe-area-inset-top) + var(--touch) + 2px);
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 20;
+		pointer-events: none;
+		box-sizing: border-box;
+		max-width: calc(100% - 1rem);
+		margin: 0;
+		padding: 1px 0.6rem;
+		border: 1px solid var(--warning);
+		border-radius: 999px;
+		box-shadow: var(--shadow);
+		/* The gap above the first row is small, so larger text stops growing here. */
+		font-size: min(0.75rem, 13px);
+		line-height: 1.2;
 	}
 
 	.storage-notice {

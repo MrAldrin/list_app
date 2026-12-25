@@ -18,6 +18,8 @@ other people keep their own.
   last tap. Then it slides to its place. When checked items are hidden,
   [the row stays longer](checked-item-visibility.md). A new sort or tag filter
   applies at once.
+- A touch on a row that moved in the last 0.3 s does nothing, so it cannot hit a
+  neighbour. A mouse and the keyboard act at once.
 - Ties are ordered by name, A–Z.
 - Re-adding or unchecking an item also counts as an add. See
   [operation types](api-lists-items.md#operation-types).

@@ -13,7 +13,7 @@ returns.
   say "Needs a connection".
 
 A changed row has a dot until it is sent. A notice says that you are offline and
-how many changes wait.
+how many changes wait. On a list it floats, so the rows do not move.
 
 ## Waiting changes
 

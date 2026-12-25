@@ -44,6 +44,7 @@
 	} from './items.ts';
 	import { activeFilters } from './tags.ts';
 	import { HIDE_HOLD_MS, HOLD_MS } from './hold-order.ts';
+	import { guardMovingRows } from './moving-rows.ts';
 	import { visibleItems as rowsToShow, withHeldItems } from './visible-items.ts';
 	import { flip } from 'svelte/animate';
 
@@ -168,6 +169,17 @@
 			hold: currentHold
 		})
 	);
+
+	// A touch just after the rows moved does nothing (see moving-rows.ts).
+	let itemsElement = $state<HTMLUListElement>();
+	let rowGuard: ReturnType<typeof guardMovingRows> | undefined;
+	$effect(() => {
+		if (!itemsElement) return;
+		const guard = guardMovingRows(itemsElement);
+		rowGuard = guard;
+		return () => guard.stop();
+	});
+	$effect(() => rowGuard?.rowsChanged(visibleItems.map((item) => item.uid)));
 
 	async function addItem(target: List, name: string): Promise<boolean> {
 		const result = await room.addItem(target, name);
@@ -448,7 +460,7 @@
 {:else if revealCleared}
 	<p class="hidden-count" role="status">Showing the item. Cleared {revealCleared}.</p>
 {/if}
-<ul class="items">
+<ul class="items" bind:this={itemsElement}>
 	<!-- Hide checked items first (on the whole list), then filter by tag. -->
 	{#each visibleItems as item (item.uid)}
 		<!-- The row's <li> is here, not in ItemRow: Svelte animates only elements. -->
