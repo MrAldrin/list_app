@@ -547,11 +547,6 @@
 		position: static;
 	}
 
-	/* On the strip above the keyboard: room above and below the pill. */
-	:global(.bottom-bar:not(.compact)) .controls {
-		padding-block: 0.5rem;
-	}
-
 	:global(:root[data-keyboard]) .side {
 		display: none;
 	}

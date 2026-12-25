@@ -3,19 +3,17 @@
 	list page puts "Add or Search" here; the room page puts "Add New List" here.
 	An empty spacer of the same height stays in the page, so the last rows can
 	scroll out from under the bar. The bar rises above the phone keyboard, but
-	stays in place during overscroll. While the keyboard is open, the bar drops
-	its bottom gap: the keyboard already covers the home bar. While a bar is
+	stays in place during overscroll. While the keyboard is open, the bar keeps
+	only a small bottom gap: the keyboard already covers the home bar. While a bar is
 	shown, the page scrolls inside the layout's screen box, which follows the
 	part of the screen the keyboard leaves visible (see +layout.svelte). Toasts use the bar's measured height to
 	stay above it.
 
-	The bar has two looks. While none of its text fields has focus, it is
-	"compact": no full-width strip, only its controls floating over the list
-	just above the home bar, with a short fade behind them. Controls style
-	their compact look with `:global(.compact)`. Round ends keep them clear of
-	the rounded screen corners. While a field has focus, the bar is the full
-	strip on top of the keyboard. A tap outside the bar then only closes the
-	keyboard (see tap-away.ts).
+	The controls float over the list, with nothing drawn behind them. Round ends
+	keep them clear of the rounded screen corners. While a text field in the bar
+	has focus, the bar is not "compact": on a phone it then sits just above the
+	keyboard. A tap outside the bar then only closes the keyboard (see
+	tap-away.ts).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -26,7 +24,7 @@
 	/** The full bar height, including its border and safe-area padding. */
 	let height = $state(0);
 	let bar = $state<HTMLDivElement>();
-	/** A text field in the bar has focus: show the full strip. */
+	/** A text field in the bar has focus. */
 	let typing = $state(false);
 
 	$effect(() => {
@@ -88,37 +86,23 @@
 		bottom: var(--keyboard, 0px);
 		/* Above the items; below the connection pill (20) and dialogs. */
 		z-index: 10;
-		background: var(--bg);
-		border-top: 1px solid var(--border);
-		/* Keep the controls clear of the home bar and rounded corners. */
-		padding: 0 calc(1rem + env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
-			calc(1rem + env(safe-area-inset-left));
-	}
-
-	/* The open keyboard covers the home bar: no gap below the field then. */
-	:global(:root[data-keyboard]) .bottom-bar:not(.compact) {
-		padding-bottom: 0;
-	}
-
-	/* No strip: the list shows behind the controls. They sit 1rem lower than
-	   the home-bar inset (just above the home bar), and at least 0.75rem
-	   above the edge on phones without an inset. The top padding is a short
-	   fade, so the text of a row behind the controls stays readable. Taps
-	   pass through the fade to the row. */
-	.bottom-bar.compact {
-		padding-top: 1rem;
-		padding-bottom: max(0.75rem, env(safe-area-inset-bottom) - 1rem);
-		border-top-color: transparent;
-		background: linear-gradient(to bottom, transparent, var(--bg) 1rem);
+		/* No background, line or fade: only the controls show, over the list.
+		   Taps around them reach the row behind. They sit 1rem lower than the
+		   home-bar inset (just above the home bar), and at least 0.75rem above
+		   the edge on phones without an inset. */
+		padding: 0 calc(1rem + env(safe-area-inset-right))
+			max(0.75rem, env(safe-area-inset-bottom) - 1rem) calc(1rem + env(safe-area-inset-left));
 		pointer-events: none;
 	}
 
-	.compact .inner {
-		pointer-events: auto;
+	/* The open keyboard covers the home bar: only a small gap below the field. */
+	:global(:root[data-keyboard]) .bottom-bar:not(.compact) {
+		padding-bottom: 0.5rem;
 	}
 
 	/* The same width as the page column (`.page` in app.css). */
 	.inner {
+		pointer-events: auto;
 		position: relative;
 		max-width: 32rem;
 		margin: 0 auto;

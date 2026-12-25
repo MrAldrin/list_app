@@ -223,7 +223,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-		padding: 0 0.25rem 0 0.75rem;
+		padding: 0 0 0 0.75rem;
 		border: 1px solid var(--control-border);
 		border-radius: calc(var(--touch) / 2);
 		background: var(--surface);
@@ -261,8 +261,10 @@
 	.plus {
 		display: grid;
 		place-items: center;
-		width: 2.25rem;
-		height: 2.25rem;
+		/* An even gap to the pill's edge. Sized from the pill, not in rem: the
+		   circle must not outgrow the pill when the phone uses larger text. */
+		width: calc(var(--touch) - 8px);
+		height: calc(var(--touch) - 8px);
 		border-radius: 50%;
 		background: var(--primary);
 		color: var(--primary-text);

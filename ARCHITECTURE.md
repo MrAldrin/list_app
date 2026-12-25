@@ -106,17 +106,17 @@ checked items, run in the browser so they work offline.
   Add or Search pill (centre) and Options (right). The pill keeps its round
   shape while you type. While the phone keyboard is open, the bell and Options
   hide; on a laptop they stay.
-- The bottom bar has two looks. While no field in it has focus, its controls
-  float over the list just above the home bar; their round ends clear the
-  rounded screen corners. While typing, they sit on a full-width strip on the
-  keyboard. A touch outside the bar while typing only closes the keyboard;
+- The bottom bar has no background or line. Its controls float over the list, just
+  above the home bar or, while typing, just above the keyboard. Their round ends
+  clear the rounded screen corners. The look is the same on Android and iPhone.
+  A touch outside the bar while typing only closes the keyboard;
   it does not act on what was tapped. Toasts still take taps.
 - Pages with a bottom bar scroll inside a screen box, not the whole document.
   While the phone keyboard is open, the box covers only the part of the screen
   that stays visible. When you tap the empty Add or Search field or press +,
   the app asks the browser to focus without scrolling. If iOS still moves the
   visible area, the box follows to keep the header and list in view.
-  The bar drops its home-bar gap while the keyboard is open. Trade-off: the
+  The bar keeps only a small gap while the keyboard is open. Trade-off: the
   document does not scroll there, so browser pull-to-refresh and Safari's
   toolbar collapse do not happen on these pages.
   The list title bar stays at the top edge with a solid background, and the

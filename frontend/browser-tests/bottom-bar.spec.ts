@@ -138,11 +138,11 @@ test('controls clear simulated screen cutouts', async ({ server, openSession }) 
 	await expect(bar).toHaveCSS('padding-bottom', `${compactGap}px`);
 	await assertClear(field, compactGap);
 	await assertClear(page.getByRole('button', { name: 'Add', exact: true }), compactGap);
-	// While typing, the full bar keeps the whole inset below its controls.
+	// Focus without a phone keyboard does not move the controls.
 	await field.focus();
-	await expect(bar).toHaveCSS('padding-bottom', '34px');
-	await assertClear(field);
-	await assertClear(page.getByRole('button', { name: 'Add', exact: true }));
+	await expect(bar).toHaveCSS('padding-bottom', `${compactGap}px`);
+	await assertClear(field, compactGap);
+	await assertClear(page.getByRole('button', { name: 'Add', exact: true }), compactGap);
 	await field.blur();
 	// The list scrolls, but the opaque header starts at the screen edge
 	// and stays there. Only its controls sit below the simulated cutout.
@@ -218,8 +218,8 @@ test('bottom bar ignores overscroll but lifts for keyboard', async ({ server, op
 	await field.focus();
 	await moveViewport(page, { offsetTop: 0, covered: 300 });
 	await expect(bar).toHaveCSS('bottom', '300px');
-	// The keyboard covers the home bar: no gap below the field.
-	await expect(bar).toHaveCSS('padding-bottom', '0px');
+	// The keyboard covers the home bar: only a small gap below the field.
+	await expect(bar).toHaveCSS('padding-bottom', '8px');
 	await field.blur();
 	await expect(bar).toHaveCSS('bottom', '0px');
 	await expect(bar).toHaveCSS('padding-bottom', '12px');
@@ -257,7 +257,7 @@ test('screen follows the visible area when ios moves it', async ({ server, openS
 	await moveViewport(page, { offsetTop: keyboard, covered: keyboard });
 	await expect(screen).toHaveCSS('top', `${keyboard}px`);
 	const bar = page.locator('.bottom-bar');
-	await expect(bar).toHaveCSS('padding-bottom', '0px');
+	await expect(bar).toHaveCSS('padding-bottom', '8px');
 	const visibleTop = keyboard;
 	const visibleBottom = viewport.height;
 	const header = await boxOf(page.locator('header.bar'));
@@ -299,6 +299,10 @@ test(
 		const field = page.getByRole('combobox', { name: 'Add or Search' });
 		const add = page.getByRole('button', { name: 'Add', exact: true });
 		await expect(bar).toHaveClass(/\bcompact\b/);
+		// Only the controls show: a background or border draws a line over the rows.
+		await expect(bar).toHaveCSS('background-image', 'none');
+		await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await expect(bar).toHaveCSS('border-top-width', '0px');
 		// The + keeps the full touch size inside the pill.
 		expect((await boxOf(add)).width).toBeGreaterThanOrEqual(44);
 		expect((await boxOf(add)).height).toBeGreaterThanOrEqual(44);
@@ -410,5 +414,31 @@ test(
 		await expect(field).toBeFocused();
 		await milk.tap();
 		await expect(dialog).toBeVisible();
+	}
+);
+
+test(
+	'the + circle keeps an even gap inside the pill with larger text',
+	{ tag: '@all-engines' },
+	async ({ server, openSession }) => {
+		const page = await openSession('phone', PHONE);
+		await apiSignIn(page, server);
+		await openList(
+			page,
+			(await apiSeed(page, server, { Groceries: ['milk'] })).Groceries,
+			'Groceries'
+		);
+		// A phone set to larger text makes 1rem larger than 16px.
+		for (const size of ['16px', '20px', '24px']) {
+			await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
+			const pill = await boxOf(page.locator('.bottom-bar form'));
+			const circle = await boxOf(page.locator('.bottom-bar .plus'));
+			const above = circle.y - pill.y;
+			const below = pill.y + pill.height - circle.y - circle.height;
+			const right = pill.x + pill.width - circle.x - circle.width;
+			expect(above, size).toBeGreaterThanOrEqual(4);
+			expect(Math.abs(above - below), size).toBeLessThanOrEqual(1);
+			expect(Math.abs(above - right), size).toBeLessThanOrEqual(1);
+		}
 	}
 );
