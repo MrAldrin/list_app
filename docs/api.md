@@ -1,26 +1,19 @@
-# JSON API (Svelte frontend)
+# JSON API
 
-This is the contract between the Bun server and the Svelte app. The reference
-is split by area; this page describes the rules shared by every area.
-
-The Effect schemas in `frontend/src/lib/contracts/v1/routes.ts` describe the
-wire shapes. The frontend imports their types. It does not use the schemas to
-validate live requests or responses.
-
-Write rules live on the server and apply to every write path. See [item
-writes](item-writes.md). The client applies checked-item visibility. See
-[checked-item visibility](checked-item-visibility.md).
+The contract between the server and the browser app. This page has the rules that
+every endpoint shares. The schemas in `frontend/src/lib/contracts/v1/routes.ts`
+describe the exact shapes, and the frontend uses their types.
 
 ## Parts
 
-| Area | File | Covers |
-|---|---|---|
-| Rooms and sessions | [api-rooms.md](api-rooms.md) | Room password, sign-in limit, cookies, changing or deleting a room |
-| Sharing and invitations | [api-sharing.md](api-sharing.md) | Share links, creation invitations |
-| Admin | [api-admin.md](api-admin.md) | Admin sign-in, admin room tools |
-| Lists and items | [api-lists-items.md](api-lists-items.md) | Data shapes, write operations, conflicts, rejection codes |
-| Reading and live updates | [api-sync.md](api-sync.md) | Changes feed, live update stream |
-| Personal reminder settings | [api-reminders.md](api-reminders.md) | This device's enrollment and device settings (not shared) |
+| Area | Covers |
+|---|---|
+| [Rooms and sessions](api-rooms.md) | Room password, sign-in limit, cookies, changing or deleting a room |
+| [Sharing and invitations](api-sharing.md) | Share links, creation invitations |
+| [Admin](api-admin.md) | Admin sign-in, admin room tools |
+| [Lists and items](api-lists-items.md) | Data shapes, write operations, conflicts, rejection codes |
+| [Reading and live updates](api-sync.md) | Changes feed, live update stream |
+| [Personal reminder settings](api-reminders.md) | This device's enrollment and device settings (not shared) |
 
 ## Basics
 
@@ -51,9 +44,9 @@ creation invitations never do.
 
 Every response, whether API or page, sends `X-Content-Type-Options: nosniff`,
 `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`.
-These headers stop other sites from framing the app. The code is in
-`frontend/src/lib/server/api.ts` and the Bun adapter patch. There is no full Content-Security-Policy yet because
-the app shell has an inline theme script.
+These headers stop other sites from framing the app. There is no full
+Content-Security-Policy yet, because the page has an inline theme script. The code
+is in `frontend/src/lib/server/api.ts` and the Bun adapter patch.
 
 ## API version
 
@@ -105,8 +98,7 @@ HTTP errors use one shape:
 Every `POST` and `DELETE` must:
 
 - send `Origin` equal to the server's own origin (scheme and host), and
-  `Sec-Fetch-Site` either absent or `same-origin`. This reuses the check in
-  `frontend/src/lib/server/room-cookies.ts`. CORS is never enabled.
+  `Sec-Fetch-Site` either absent or `same-origin`. CORS is never enabled.
 - send a JSON body with `Content-Type: application/json` (`DELETE …/session`
   has no body).
 

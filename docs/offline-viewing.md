@@ -1,91 +1,64 @@
 # Offline use
 
-Saved data opens without a network. Edits made offline stay on the phone and are
-sent when the connection returns.
-
-Rules and mechanics: [offline editing details](background/offline-editing-details.md).
+Rooms, lists and share links that you opened online also open without a network.
+You can edit them. Changes wait on the phone and are sent when the connection
+returns.
 
 ## What works offline
 
-- Rooms, lists and share links you opened online are saved on the phone.
-  Offline, they open from that copy.
-- Edits work there: add, tick, quantity, edit, tags (including tag settings,
-  colors and rename), delete and undo, hide-done setting, rename and delete a
-  list, rename the room. Each change appears at once, with a dot until it is
-  sent.
-- Needs a connection: creating a list, changing the password, deleting a room,
-  showing or resetting a share link, signing in or out, admin and invitations.
-  These controls are disabled with "Needs a connection".
-- While offline, a one-line notice under the top of the page says: "Offline —
-  changes are saved on this phone." If changes wait, it gives their count
-  instead: "Offline — 2 changes waiting to be sent."
+- **Works:** add, check, edit, tag, delete and undo items; change tag and
+  hide settings; rename or delete a list; rename the room.
+- **Needs a connection:** create a list, change the password, delete a room, show
+  or reset a share link, sign in or out, admin and invitations. These controls
+  say "Needs a connection".
+
+A changed row has a dot until it is sent. A notice says that you are offline and
+how many changes wait.
 
 ## Waiting changes
 
-- An offline item add is shown as queued, not as accepted by the server. The
-  browser's Unicode lowercase table is only a local estimate. The server decides
-  duplicates when the queued operation is sent. If the tables differ, an item
-  can temporarily appear or be hidden as a local duplicate. The server's answer
-  settles the projection: an accepted item appears in the feed, while a rejected
-  one is removed and shown in Not saved. The queued name is not rewritten.
-- Changes are sent in order, after the app confirms access. The check runs when
-  the app opens, when the connection returns and when the app comes back to the
-  screen. There is no background sync.
-- Changes stay on the phone until they are sent. A reload or closing the app
-  keeps them. Where the browser cannot store them, they live in the page only,
-  and a reload loses them.
-- Changes older than 30 days stay in this room's device-local queue. The server
-  may no longer remember an earlier answer, so sending could apply a change
-  twice. Choose Send all or Discard each.
+- Changes are sent in order when the app opens, comes back to the screen or gets
+  its connection back. Nothing is sent while the app is closed.
+- Closing or reloading the app keeps them. If the browser cannot store them, a
+  reload loses them.
+- Changes older than 30 days are not sent automatically, because the server may
+  no longer know if it already received them. Choose **Send all** or **Discard**.
+- The server decides if a new item is a duplicate. Until then, the phone shows
+  its own estimate.
 
-## Merging with other devices
+## When two people edit
 
-Changes merge when they can:
+Changes merge when they can. Two +1 taps add up. Adding an item that someone
+else added keeps one item.
 
-- Two +1 taps add up. Two ticks, or the same tag added twice, end in one result.
-- Tags in Edit Item save immediately. A tag-only update does not block Save
-  for the other fields. If another field changed while the dialog was open,
-  Save keeps the original version check.
-- Adding an item that someone else added keeps one item. Later changes to your
-  copy go to that item.
-- A change is refused when someone else changed the same thing in a different
-  way, when the item or list was deleted, or when a list name is taken.
+A change is refused when someone else changed the same thing in another way,
+when the item or list is gone, or when the name is taken.
 
 ## Not saved
 
-- A refused change that waited does not show a toast. The banner "N changes
-  were not saved" opens a sheet that says what and why.
-- Actions: Dismiss, or Dismiss all. A change refused because someone else
-  changed it also has "Save mine anyway", which sends it again on the current
-  version.
-- Rejections stay in this room's device-local queue across reloads and app
-  closure. They are not sent again automatically. Dismiss them, or use Save mine
-  anyway for a stale change. A successful retry removes its rejection.
+"N changes were not saved" opens a list with the reason for each one.
+
+- **Dismiss** removes it.
+- **Save mine anyway** sends it again. It shows when someone else changed the
+  same thing.
+
+Refused changes stay on the phone until you choose. They are never sent again
+automatically.
 
 ## Access gone
 
-- If the room password changes, or a share link is reset, while changes wait,
-  the banner says "N changes can't be sent."
-- For a room, sign in again, then choose Send or Discard. Signing in does not
-  release the device-local room queue automatically.
-- For a reset share link, the only action is Discard all.
-
-## Sign-out and room delete
-
-- Signing out keeps waiting changes in this room's device-local queue. After
-  signing in again, choose Send or Discard; the queue is not sent automatically.
-- Deleting a room discards its waiting changes. The app asks first.
+| What happened | What to do with waiting changes |
+| --- | --- |
+| The room password changed | Sign in again, then choose **Send** or **Discard**. |
+| You signed out | The same: they are kept, but not sent automatically. |
+| The share link was reset | **Discard all** is the only choice. |
+| You delete the room | They are discarded. The app asks first. |
 
 ## After a deploy
 
-- A new version downloads in the background. Open pages move to it when they
-  hold no unsent changes or typed text.
-- If the server answers with another API version, the page stops sending
-  changes and shows "A new version is available" with a Reload button. Waiting
-  changes stay on the phone and are sent after Reload, onto the matching
-  version. Reading continues.
-- Item names already waiting in the queue keep the text they were saved with.
-  An older queued name may therefore still be lowercase; the app does not
-  rewrite queued operations.
-- Answers without the version header count as compatible. See
-  [API version](api.md#api-version).
+- The new version downloads in the background. A page moves to it when it has no
+  unsent changes or typed text.
+- If the page is too old for the server, it stops sending and shows **Reload**.
+  Waiting changes are sent after the reload. See [API version](api.md#api-version).
+
+Rules and mechanics: [offline editing details](background/offline-editing-details.md).

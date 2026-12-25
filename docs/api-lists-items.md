@@ -82,8 +82,8 @@ Responses (HTTP 200), one applied and one rejected:
 ### Operation types
 
 All item operations take `list_uid` and `item_uid`. Names are trimmed. Item
-names keep the case sent by the user; duplicates are compared with Python's
-Unicode-aware `lower()` key.
+names keep the case sent by the user; duplicates are compared with a Unicode
+[lowercase key](item-writes.md#field-rules).
 
 | `type` | Fields | Result / notes |
 |---|---|---|
@@ -130,15 +130,12 @@ A timed item has a `date`, a `due_time` (`HH:MM`, 24-hour) and a
 - A gap in the zone (such as 02:30 on Oslo's spring-forward day) resolves to
   the first valid instant after it (03:00); a repeated time resolves to its
   first occurrence.
-- Changing the date, time or zone starts a new `due_cycle` (a server-side ID,
-  not published) and recomputes `due_at`. Renames, quantity and tag changes do
+- Changing the date, time or zone starts a new `due_cycle` and recomputes `due_at`.
+  Renames, quantity and tag changes do
   not. Unchecking a dated item, and an add that unchecks it, also start a new
-  cycle. Reminders (a later feature) will use this identity.
-- Each dated cycle also has a server-only start time (UTC). It is set in the
-  same write as the cycle, from one clock reading, and cleared with the date.
-  Existing dated items got one migration instant when migration 17 ran. Neither
-  the cycle nor its start is sent to clients or in feeds, and a client that sends
-  either is a 422.
+  cycle.
+- Each cycle also has a start time (UTC). The cycle and its start are never sent
+  to clients. A client that sends either gets a 422.
 
 ### Conflicts
 
@@ -161,7 +158,7 @@ Applied answers of one-row ops (`item.set_done`, `item.quantity_delta`,
 `item.edit`, `item.toggle_tag`, `item.add`, `item.restore`, `list.rename`,
 `list.tag_add`, `list.tag_remove`, `list.visibility`) include the row's new
 `changed_seq` in `result`. A client can use it as the next `base_seq` for that
-row. Answers stored before this was added have no `changed_seq`.
+row.
 
 ### Rejection codes
 

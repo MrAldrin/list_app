@@ -1,0 +1,40 @@
+# Phone layout
+
+How pages with a bottom bar behave, and why. The rules are the same on iPhone and
+Android.
+
+## The bottom bar
+
+The main control sits at the bottom, in reach of the thumb: **Add or Search** on a
+list, **Add New List** in a room. On a list, the due bell is on its left and
+**Options** on its right.
+
+- The bar has no background or line. Its controls float over the list, just above
+  the home bar, or just above the keyboard while you type.
+- While the phone keyboard is open, the bell and **Options** hide. On a laptop they
+  stay.
+- A touch outside the bar while typing only closes the keyboard.
+- **Options** opens its panel below the bar and scrolls it into view.
+- Up to two short messages (toasts) show above the bar, clear of suggestions and
+  the keyboard. When space is short, only the newest ones show.
+
+## The page scrolls inside a box
+
+These pages scroll inside a screen-sized box, not as a whole document. While the
+keyboard is open, the box covers only the part of the screen that you can see.
+
+- When you tap the empty field or **+**, the app asks the browser to focus without
+  scrolling. If iOS still moves the view, the box follows it.
+- The cost: pull-to-refresh and Safari's shrinking toolbar do not work here.
+
+## The top of the screen
+
+iOS 26 blurs the top of the screen unless the page has a solid colour there. It
+checks only until the first tap. Therefore:
+
+- Every page keeps a solid strip in the page colour at the top.
+- The list title bar has a solid background and stays at the top.
+- The installed app starts below an opaque status bar.
+- The connection message sits below the title bar.
+
+Check changes with the [phone look](browser-testing.md#phone-look).

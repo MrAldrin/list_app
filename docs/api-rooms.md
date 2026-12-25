@@ -38,12 +38,10 @@ whether a room exists. Counts reset when the app restarts.
 Cookies (`SameSite=Lax`, `Path=/`, one year, `HttpOnly`):
 
 - **HTTPS:** `__Host-listapp-room-<sha256(slug)>`
-  and `__Host-listapp-last-room`, with `Secure`. Phones that signed in before
-  the Svelte switch keep working: the cookies have the same names.
+  and `__Host-listapp-last-room`, with `Secure`.
 - **Plain HTTP** (local network tests): `listapp-room-<sha256(slug)>` and
   `listapp-last-room`, without `Secure`. Browsers refuse `__Host-` cookies
-  without `Secure`. No localStorage fallback.
-
+  without `Secure`.
 - **Rooms list (written by the page, not the API):** `listapp-rooms` holds a
   JSON array of up to 10 `{slug, name}` objects, newest first. It has no
   `__Host-` prefix and gets `Secure` on HTTPS only. It is not HttpOnly and
@@ -81,8 +79,6 @@ written only if the room has not changed meanwhile.
 - **Delete room:** a wrong password is 403 `wrong_password` ("Incorrect
   password"). Deletes the room and all its lists and items; this cannot be
   undone. Clears the room cookie, and `last-room` when it names this room.
-- Request password fields are at most 1,024 characters (else 422). This is the
-  request-field limit. The 4-character minimum and 72-byte maximum in the
-  [room password rule](#room-password-rule) apply only when setting a password.
+- Password fields in any request are at most 1,024 characters (else 422).
 - Open streams of the room are woken after the answer is sent: they send
   `revoked` to signed-out devices (see [live updates](api-sync.md#live-updates)).

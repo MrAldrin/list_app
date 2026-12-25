@@ -1,53 +1,34 @@
-# Public list sharing
+# Sharing one list by link
 
-## Behavior
+**Share List** in a list's ⋮ menu makes a link. Anyone with the link can view
+and edit that list without the room password. The link does not open the room.
 
-- **Share List** in the list's ⋮ menu produces `/share/<token>`. Anyone holding
-  the link can view and edit that list without the room password. It does not
-  grant room management.
-- **Reset share link** in that menu is available only to authorized room members
-  and asks for confirmation. In the same transaction as rotation, the server
-  rechecks current room authorization and list ownership. An admin login alone
-  is insufficient.
-- Resetting invalidates the previous link for everyone. An already-open public
-  page cannot keep editing with it. Its next action, refresh or periodic check
-  removes access. Previously displayed or copied data cannot be recalled.
-- Room navigation continues to use `/list/<slug>`, which now requires room
-  access. An unauthorized visitor sees a room-entry button, not list contents or
-  a token. Old URLs never publicly redirect to a new token. Room access survives
-  rotation.
-- On the share page, a browser that also has access to the list's room gets the
-  back arrow to the room and "Reset share link". Any other browser (no cookie,
-  another room's cookie, a stale cookie) gets neither. For those browsers,
-  nothing on the page or in the API answer names the room. The server decides
-  this on each read. The reset
-  itself still goes through the room endpoint and its checks.
-- Share links are independent of room passwords. Changing a room password
-  revokes room authorization, **not public share links**. Reset those separately
-  if needed.
-- The room menu has **Share Room**. Native sharing sends only the URL, so
-  iPhone Copy does not include explanatory text. Access reminders appear in
-  the app after sharing, or in the fallback copy-link dialog.
-  The API is in [share links](api-sharing.md#share-links).
+**Reset share link** in the same menu makes a new link and stops the old one for
+everyone. Pages that are already open lose access at their next action or check.
+Data that someone already saw or copied cannot be taken back.
 
-## Implementation
+- Only people with room access can reset a link. Admin sign-in is not enough.
+- Changing the room password does **not** reset share links. Reset them
+  separately.
+- The share page does not name the room, unless that browser also has access to
+  the room. Then it shows a back arrow and **Reset share link**.
+- `/list/<slug>` addresses are for people in the room. They never open a list to
+  the public.
 
-`lists.share_token` has a unique index. New lists receive
-`secrets.token_urlsafe(32)` tokens (256 random bits), stored in the database.
-Renaming lists and restarting the app preserve tokens. Tokens are stored in
-plaintext because the database already contains the list contents. Treat URLs,
-browser history, server request logs, and backups as sensitive. List pages
-suppress outgoing referrers (Svelte: a `same-origin` policy, because
-`no-referrer` would also blank the `Origin` its API writes need). This does not
-eliminate all URL leakage.
+**Share Room** in the room menu sends the room's address. The other person still
+needs the room password.
 
-Share writes check the token inside their write transaction. A reset also blocks
-queued edits and undo. Page refreshes, suggestions, and periodic checks
-revalidate access. Room pages address lists and items by public `uid`
-([API](api.md)). The application remains single-instance; see
-[deployment](deployment.md).
+## How it works
 
-## Verification
+- Each list has a random 256-bit token in `lists.share_token`. Renaming the list
+  or restarting the app keeps it.
+- Each write checks the token in the same transaction. A reset therefore also
+  blocks queued edits and undo.
+- Tokens are stored as plain text, because the database already holds the list
+  itself. Treat links, server logs and backups as private.
+- Pages use a `same-origin` referrer policy, so other sites do not receive the
+  link. `no-referrer` would also blank the `Origin` header that writes need.
 
-See `frontend/src/lib/server/sharing.test.ts` and the
-[real-browser suite](browser-testing.md) (`share.spec.ts`).
+Endpoints: [share links](api-sharing.md#share-links). Tests:
+`frontend/src/lib/server/sharing.test.ts` and `share.spec.ts` in the
+[browser tests](browser-testing.md).

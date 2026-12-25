@@ -41,9 +41,9 @@ async function whileListening(use: (port: number) => unknown): Promise<number> {
 }
 
 it('lists Tailscale first, and only its own address range as Tailscale', () => {
-	expect(phoneUrls(['192.168.10.5', '100.63.0.1', '100.121.200.49'], 8080)).toEqual([
-		'http://100.121.200.49:8080/  (Tailscale)',
-		'http://192.168.10.5:8080/  (Wi-Fi/LAN)',
+	expect(phoneUrls(['192.168.1.5', '100.63.0.1', '100.64.0.2'], 8080)).toEqual([
+		'http://100.64.0.2:8080/  (Tailscale)',
+		'http://192.168.1.5:8080/  (Wi-Fi/LAN)',
 		'http://100.63.0.1:8080/  (Wi-Fi/LAN)'
 	]);
 });

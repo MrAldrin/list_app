@@ -12,8 +12,7 @@ extend the session.
 
 The cookie value is a signed token (`v2.<expiry>.<nonce>.<signature>`). The
 signature uses a key derived from the current `APP_PASSWORD` with scrypt (a slow
-function), so **changing `APP_PASSWORD` ends every admin session**. Older `v1`
-cookies are refused, so admins sign in once again after the change. Nothing is
+function), so **changing `APP_PASSWORD` ends every admin session**. Nothing is
 stored on the server, so signing out clears the cookie in this browser only.
 Admin sign-in never gives room access: room endpoints ignore it, and admin
 endpoints never set a room cookie.
@@ -31,10 +30,7 @@ endpoints never set a room cookie.
 - **Sign-in:** a wrong password is 401 `invalid_password` ("Wrong password").
   It does not sign out an admin who is signed in. The check is exact and in
   constant time, as is the cookie signature check.
-- **Navigation:** the room's ⋮ menu always offers **Admin**. It opens the tools
-  when signed in, or the password prompt otherwise. Room headers never change to
-  admin navigation. **Sign out of admin** leaves room logins intact.
-- **Status:** `GET /api/v1/admin/session` checks admin sign-in.
+- **Sign-out** leaves room sign-ins intact.
 - Writes need the same-origin check, sign-in and sign-out included.
 - Every other admin endpoint returns 401 `admin_required` without admin sign-in.
   It checks sign-in before the body or the room.

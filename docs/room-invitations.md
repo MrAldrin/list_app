@@ -1,53 +1,33 @@
-# Self-service room creation
+# Room invitations
+
+An invitation link lets people make their own room.
 
 1. Sign in at `/admin`.
 2. Under **Room invitations**, select **Generate 7-day invitation**.
-3. Copy and save the displayed link; the full link is shown only once.
-4. Share it with your group. Each person chooses a room name and password. The
-   new room then opens, already signed in. They should keep the room URL and
-   password.
-5. Use **Revoke** beside an active invitation to stop further room creation immediately.
+3. Copy the link. The full link is shown only once.
+4. Send it to your group. Each person chooses a room name and password, and the
+   new room opens. They should keep its address and password.
 
-An invitation is reusable until seven days after generation and can create up to
-5 rooms. After the fifth room, the link stops working like an expired one.
-Creation and expiry times are displayed in UTC. If you lose the link, revoke it
-and generate another. Existing rooms work normally after expiry or revocation.
-Admin sees newly created rooms in the usual overview; reload if another person
-has just created one.
+A link works for seven days and for up to five rooms. **Revoke** stops it at
+once. If you lose the link, revoke it and make another. Rooms that already exist
+keep working.
 
-Anyone who receives or is forwarded an invitation can create a room. The
-invitation does not grant access to existing rooms. Room passwords grant
-management rights to everyone who holds them; individual list URLs remain
-public-by-link. Admin login alone does not grant room access: admins must also
-use the room password or a valid room-access token. Admins can still view the
-room overview and reset room passwords, so rooms are not private from the server
-administrator.
+## Who gets access
 
-## Invitation history
+- Anyone who has the link can create a room. It never opens an existing room.
+- Everyone with a room's password can manage that room.
+- Admins cannot open a room without its password. They can see the list of
+  rooms, reset a room password and delete a room, so rooms are not private from
+  the administrator.
 
-Revoked and expired invitations remain visible for seven days after they first
-become inactive (revocation or expiry, whichever happens first). Opening or
-refreshing the admin invitation list automatically deletes older invitation
-records. There is no background scheduler, so records may stay in the database
-longer if nobody opens the admin page. Deleted invitation links remain invalid.
-Existing rooms and their access tokens are unaffected.
+## How it works
 
-## Implementation boundaries
+- `frontend/src/lib/server/room-invitations.ts` stores a hash of each link and
+  its times, shown in UTC.
+- Creating a room checks the link again inside the write transaction.
+- Old invitations stay in the list for seven days after they expire or are
+  revoked. Opening the list deletes older ones.
+- There is no limit on how often someone can try, by agreement.
+- Links can appear in browser history and server logs. Treat those as private.
 
-`frontend/src/lib/server/room-invitations.ts` stores invitation token hashes and lifecycle
-timestamps in the separate `room_invitations` table. Public creation at
-`/create-room/{token}` rechecks expiry and revocation inside the room-creation
-transaction. An earlier valid page load is not enough to authorize creation. The
-admin [invitation endpoints](api-sharing.md#creation-invitations) check admin
-access on every call. After creation, the page signs in with the chosen
-password through the normal room sign-in. If that fails, the room page asks for
-the password. The password field shows its text, so there is no confirm field.
-Invitations do not introduce individual accounts. No rate
-limiting or CAPTCHA is implemented for this feature.
-
-There is no abuse throttling, by agreement. Production should use HTTPS.
-Invitation pages send `Cache-Control: no-store` and `Referrer-Policy:
-same-origin`. Links still appear in browser history and may appear in hosting
-access logs. Treat those logs as private.
-
-Future personal accounts can replace room-password authorization independently of creation invitations.
+Endpoints: [creation invitations](api-sharing.md#creation-invitations).

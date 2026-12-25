@@ -1,86 +1,52 @@
-# Testing ListR
+# Testing
 
-Use tests to check observable app behavior, not only fixture setup or test counts.
-The [scope](scope.md#risk-level) owns release risk and acceptance rules.
+Tests check what the app does, not how many tests there are. The
+[risk level](scope.md#risk-level) says how much testing a release needs.
 
 ## Test layers
 
-| Layer | What it checks | Main limit |
+| Layer | Checks | Does not prove |
 | --- | --- | --- |
-| Server (Vitest) | Real request handlers and hooks, including access and write transactions, on disposable SQLite databases | Node supplies SQLite through a test adapter. Built Bun tests check native behavior. |
-| Frontend (`frontend/src/**/*.test.ts`) | Client state, offline storage and queue rules, synchronization, and selected component behavior | Simulated browser APIs do not prove real engine behavior. |
-| Browser (`frontend/browser-tests/`) | Real UI journeys, separate member/visitor sessions, live updates, offline behavior, and stale access. Chromium runs every test; Firefox and WebKit run one journey for each [engine-dependent feature](browser-testing.md#engine-selection) | Local HTTP is not production HTTPS or a real phone installation. Firefox and WebKit run outside the deploy gate, so their findings can arrive after a deploy. |
-| Tools (`frontend/scripts/*.test.ts`) | Deploy, phone serving, test data, docs preview and test selection | Remote commands are simulated. |
-| Android (`frontend/android-tests/`) | Chrome and installed-app journeys on the dedicated emulator | It does not establish iPhone behavior. Run serially. |
+| Server (Vitest) | Requests, access and writes on a temporary SQLite database | Bun's own SQLite. The built-server tests cover that. |
+| Frontend (Vitest) | Page state, offline storage, the queue and some components | Real browser behavior |
+| Tools (Vitest) | Deploy, phone serving, test data and test selection | Real remote commands |
+| [Browser](browser-testing.md) | Full journeys in Chromium. Some also run in Firefox and WebKit | HTTPS or a real phone |
+| [Android](android-emulator-testing.md) | Chrome and the installed app on an emulator | iPhone behavior |
 
-## Commands and isolation
+## What to run
 
-- Setup, unit tests and checks: [frontend guide](../frontend/README.md#checks).
-- Browser setup, explicit worker counts, disposable servers, and traces:
-  [browser guide](browser-testing.md).
-- Device setup, serial execution, and cleanup:
-  [Android guide](android-emulator-testing.md).
+Run these in `frontend/`:
 
-Run affected tests while editing. Run the required completion checks before
-reporting a change as verified. For daily feedback, run
-`bun run test` in `frontend/`, then `bun run test:tier core`. Core includes smoke; do not run
-smoke again for the same feedback check. Also run affected non-core browser
-journeys when changing those features. This does not change the
-[deployment checks](deployment.md#deployment-checklist).
+| When | Command |
+| --- | --- |
+| While you edit | The affected tests |
+| Before you finish a change | The [required checks](../frontend/README.md#checks) and `bun run test:tier core` |
+| Before a deploy | The [deployment checklist](deployment.md#deployment-checklist) |
 
-Vitest runs the Effect driver with Node's SQLite binding. Each handler test
-has a fresh database and runtime. Bun hashes passwords. The room access tests
-check the production bcrypt cost. Admin and reminder fixtures check the requested
-cost, then use a cheaper hash. The built-server tests check HTTP cookies and
-headers. Deployment tests use local files and simulated remote commands.
+`core` includes the smoke tests. Also run the browser tests of any other feature
+that you changed.
 
-The service worker tests exercise cache decisions with a test manifest and
-simulated storage. The browser tests check installation and real offline loads.
-Do not replace a required engine or device check with a faster layer. Use only
-disposable databases and test credentials.
+### Let a tool choose
 
-## Optional change-based feedback
+`bun run test:select` compares your change with `integration` and prints the test
+commands for it, with reasons. It does not run them. Use `--base <revision>` for
+another starting point. If it does not know a file, it selects everything. "No
+changes" is not a test pass. Its choice does not replace the required checks.
 
-Run `bun run test:select` in `frontend/`.
-Use `--base <revision>` to override `integration`. The script reports resolved
-base and candidate commit IDs, reasons, and shell commands. It prints only;
-it never runs tests. `--candidate` must resolve to the current workspace revision.
-An empty diff means no changes, not a test pass.
+## Rules
 
-The explicit starting sets follow the
-selection map at `docs/background/test-selection-map-2026-11-09.md` on bookmark
-`lr-005.1.2` (read it with `jj file show -r lr-005.1.2 <path>`). This tool covers isolated scripts, theme UI and reminder logic.
-Other source areas conservatively select full feedback. Shared code, unknown
-paths, additions, deletions, renames, missing mapped tests, and invalid diffs
-also select full feedback. Background prose needs no product tests; maintained
-preview Markdown selects the docs build test. Mixed changes use the widest rule.
-Browser commands retain all engines and the machine-wide night-loop lock.
-Check Android relevance separately. These commands do not replace required
-completion or deploy checks and are not proof of complete impact coverage.
-
-## Reliability and measurement
-
-Keep the first failure and its logs and traces. A pass on rerun is a flaky
-outcome, not a clean first-run pass. Report failed tests, teardown errors,
-intentional skips, and environment blockers separately. Do not add retries,
-waits, or skips to hide failures.
-
-Measure one suite at a time. Record the revision, command, engine, worker count,
-and total elapsed time. Separate dependency setup and builds from test time.
-Parallel per-test durations are worker time, not total elapsed time. Use repeated
-comparable runs before claiming a speed improvement. Read the
-[test runtime report](reports/test-suite-runtime-2026-11-05.md) for the overnight
-measurement summary and its limits. The detailed
-[measurement record](background/test-suite-review.md) stays in the repository.
+- Use only temporary databases and test passwords.
+- Do not hide failures with retries, skips or waits.
+- Keep the first failure and its logs. If a rerun passes, call the test flaky.
+- Run one browser suite at a time.
+- For a speed claim, compare several equal runs. Do not count setup or build
+  time. Do not add up the times of parallel tests.
 
 ## Known limits
 
-- Personal-reminder settings browser checks remain deliberately paused until S3.
-  Due-date and public-share checks remain active. See
-  [P2 validation](background/reminders-p2-validation.md#deliberately-paused-browser-checks).
-- Linux WebKit is the Safari check, not proof of real iPhone installation or OS
-  behavior. Device acceptance rules remain in the [scope](scope.md#risk-level).
-- Android coverage and benchmark changes need the decisions in the
-  [speed plan](../plans/test-suite-speed.md#resume-here--remaining-work).
-- Coverage percentages and passing counts do not establish assertion quality.
-  The risk-led review is bounded; unreviewed areas are not declared complete.
+- Browser tests for personal reminder settings are paused until that feature is
+  ready ([record](background/reminders-p2-validation.md#deliberately-paused-browser-checks)).
+- WebKit on Linux is close to Safari, but it is not an iPhone.
+- Coverage numbers do not show that a test checks the right thing.
+
+Measurements: [test suite review](background/test-suite-review.md).

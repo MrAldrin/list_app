@@ -1,116 +1,88 @@
 # API: Personal reminder settings
 
-Part of the [JSON API](api.md). These settings belong to **this device**
-(one browser or installed app), not to the account or room. Nothing here is
-shared. Room feeds, share links and live updates never carry them. Device settings apply to every room
-this device is enrolled in. Reminder delivery is not active yet; these endpoints
-only store settings.
-
-The room menu's **Personal reminders** dialog reads these settings without
-creating a device. Enroll or resume explicitly in that dialog. While online,
-you can change room mode and summary time, device time zone, all-day time, quiet
-hours, privacy and limits. Private room, list and dated-item policies are
-available from the due bell. The room menu, list options and item editing also
-offer policy entry points. Preview uses the saved item date, not unsaved item
-edits.
-
-Unsaved edits stay in the open dialog. They never enter the shared offline
-queue. Drafts and pending request IDs exist only in memory. A page reload or
-navigation loses them. If a request's result is unknown, you can retry it
-unchanged while the dialog remains open. After reload, you cannot retry with
-the same ID and body. Due views use the device time zone while this room is
-actively enrolled. Otherwise they use the browser time zone. The zone exists in
-memory only.
+Part of the [JSON API](api.md). These settings belong to **one device** (a browser
+or installed app), not to a person or room. They are never in room feeds, share
+links or live updates. Reminders are not sent yet: these endpoints only store and
+preview settings, and the app [hides them](due-date-reminders.md#personal-reminder-settings).
 
 ## Device and enrollment
 
-- **Device:** a random secret, issued by the server when this device first
-  enrolls. Only its sha256 hash is stored. It is never in JavaScript, a
-  response body or a log.
-- **Device cookie:** HTTP-only, `SameSite=Lax`, `Path=/`, no `Domain`, one
-  year. HTTPS: `__Host-listapp-device` with `Secure`. Plain HTTP (local tests):
-  `listapp-device` without `Secure`.
-- **Enrollment:** one device in one room. It stores the hash of the room token
-  that authorized it and the room's authorization version at that time.
-- **Saved grant:** an enrollment is active only while that token is live,
-  the room version has not changed, and the grant has not expired.
-  Installation alone grants nothing. Every request still needs the room cookie.
+- **Device:** a random secret that the server makes at the first enrollment. The
+  database stores only its sha256 hash.
+- **Device cookie:** `__Host-listapp-device` on HTTPS, `listapp-device` on plain
+  HTTP. HTTP-only, `SameSite=Lax`, `Path=/`, one year.
+- **Enrollment:** one device in one room.
+- **Grant:** the permission behind an enrollment. It is active only while the room
+  token that started it is valid, the room password has not changed and it has not
+  expired. Every request still needs the room cookie.
 
 ### Expiry and renewal
 
-Times are UTC. Expiry is checked on each request with the server clock.
-
-- The device expires one year after it was created or last enrolled.
-- A saved grant expires at the earlier of one year after the last explicit
-  enrollment and one year after its authorizing room token was created.
-- Only `POST …/reminders/enrollment` starts a new lifetime. Reads
-  (`GET`) and PATCH never extend the device, the grant or the cookie.
-- An expired device behaves as missing: it is not an installation for any
-  request. An expired grant reports `needs_resume`.
-- The installation expiry is checked on every grant state read, not only on the
-  cookie lookup, so a grant cannot read as `active` after its device expired.
-- Room tokens store no expiry. The grant bound uses the token's creation time
-  plus one year, the same as the room cookie.
+- A device expires one year after its last enrollment.
+- A grant expires one year after the last enrollment, or one year after its room
+  token was made, whichever is first.
+- Only `POST enrollment` renews them. Reads and other writes never do.
+- An expired device counts as missing. An expired grant reports `needs_resume`.
 
 ### Revocation
 
-These cut the saved grant of every enrollment they affect. Nothing else changes
-(settings and history are kept), and no open page is required:
-
-- Sign-out of the room (`DELETE …/session`) or any token revocation.
-- Room password change, including an admin reset. This revokes all tokens.
-
-Signing in again does **not** resume a device. An explicit enrollment does.
-Room deletion removes that room's enrollments only.
+Signing out of the room, or changing or resetting its password, ends the grant.
+The settings are kept. Signing in again does not bring the grant back; only a new
+enrollment does. Deleting a room removes its enrollments.
 
 ## Endpoints
 
-All paths are under `/api/v1/rooms/{slug}/reminders`. Every route needs the
-room cookie first (401 `not_authenticated` otherwise). Writes also need the
-same-origin and JSON rules in [writes](api.md#writes-same-origin-rule).
+All paths are under `/api/v1/rooms/{slug}/reminders`. Each needs the room cookie
+(else 401 `not_authenticated`). Writes follow the
+[same-origin rule](api.md#writes-same-origin-rule).
 
-| Request | Needs device cookie | Effect |
+| Request | Device cookie | Effect |
 |---|---|---|
-| `POST enrollment` | no (creates one) | Create or resume this device's enrollment. Sets the device cookie. |
-| `GET preferences` | optional | Read this device's enrollment in the room. Never sets a cookie. |
-| `PATCH preferences` | yes | Change mode, summary time or opt out of this room. |
-| `GET preferences/device` | optional | Read device-wide settings, or `null`. |
-| `PATCH preferences/device` | yes | Change device-wide settings. |
-| `GET` / `PUT policy` | yes | Read or replace the room default policy. |
-| `GET` / `PUT lists/{uid}/policy` | yes | Read or replace a list override. |
-| `GET` / `PUT items/{uid}/policy` | yes | Read or replace an item override. |
+| `POST enrollment` | made if missing | Create or resume this device's enrollment |
+| `GET preferences` | optional | Read the enrollment |
+| `PATCH preferences` | required | Change mode or summary time, or opt out |
+| `GET preferences/device` | optional | Read device settings, or `null` |
+| `PATCH preferences/device` | required | Change device settings |
+| `GET` / `PUT policy` | required | Read or replace the room policy |
+| `GET` / `PUT lists/{uid}/policy` | required | Read or replace a list policy |
+| `GET` / `PUT items/{uid}/policy` | required | Read or replace an item policy |
+| `POST preview` | required | Show when an item would remind |
+
+Every write has an `op_id` (UUID) and a `base_revision`; see
+[idempotency](#idempotency-and-revisions). Bodies are at most 64 KB. Unknown fields
+give 422.
 
 ### Enrollment (`POST enrollment`)
 
-Body (no other fields allowed):
+| Field | Value |
+|---|---|
+| `op_id` | Required |
+| `base_revision` | `null` for a new enrollment, else the current `revision` |
+| `timezone` | IANA name. Required for a new device. Later, change it with `PATCH preferences/device`; another value here gives 422 |
+| `mode` | `quiet`, `daily_summary` (default), `scheduled` or `custom` |
+| `summary_time` | `HH:MM`, default `09:00` |
 
-- `op_id` (UUID, required): retry key, see [idempotency](#idempotency-and-revisions).
-- `base_revision` (integer or null): `null` for a new enrollment in this
-  room; otherwise the enrollment's current `revision`.
-- `timezone` (IANA name): required only for a new device. Once set, the device
-  zone changes only through PATCH device; a different value here is 422.
-- `mode`: `quiet`, `daily_summary`, `scheduled` or `custom`. Default
-  `daily_summary`. Quiet, scheduled and custom are stored choices only.
-- `summary_time` (`HH:MM`): default `09:00`.
-
-Response 200: `{"enrollment": {state, mode, summary_time, revision, activated_at}}`
-with `state` `active`. Sets the device cookie (renewed).
+The answer sets the device cookie and gives
+`{"enrollment": {state, mode, summary_time, revision, activated_at}}`.
 
 ### Enrollment settings (`GET`/`PATCH preferences`)
 
-`GET` returns `{"enrollment": {state, mode, summary_time, revision,
-activated_at}}`. Without a device cookie, or with no enrollment in this
-room, `state` is `not_enrolled` and `revision` is `null`. A revoked or
-expired grant reports `needs_resume`. An opted-out room reports `opted_out`.
+Both return the same `enrollment` object. `state` is one of:
 
-`PATCH` body: `op_id`, `base_revision` (required), and any of `mode`,
-`summary_time`, `opted_out` (only `true`). It never activates a grant; use
-`POST enrollment` to resume. Returns the same `enrollment` object.
+| `state` | Meaning |
+|---|---|
+| `active` | The grant works |
+| `needs_resume` | The grant ended. Enroll again |
+| `opted_out` | This device opted out of the room |
+| `not_enrolled` | No usable device or enrollment. `revision` is `null` |
+
+`PATCH` accepts `mode`, `summary_time` and `opted_out` (only `true`). It never
+starts a grant.
 
 ### Device settings (`GET`/`PATCH preferences/device`)
 
-`GET` returns `{"device": null}` without a device cookie, otherwise
-`{"device": {...}}`. Fields:
+They apply to every room this device is enrolled in. `GET` returns
+`{"device": {...}}`, or `{"device": null}` without a device.
 
 | Field | Value | Default |
 |---|---|---|
@@ -124,130 +96,94 @@ expired grant reports `needs_resume`. An opted-out room reports `opted_out`.
 | `content_privacy` | `generic`, `counts` or `names` | `generic` |
 | `overdue_repeat_days` | 1–30, or `null` (off) | `null` |
 
-`PATCH` body: `op_id`, `base_revision` (required), and any of the fields
-above. An absent field keeps its value. `quiet_hours` and
-`overdue_repeat_days` accept `null` to turn them off; other fields reject
-`null` (422). Quiet hours need two different times. Timezone must be a
-known IANA zone: an unknown zone is 422 and never falls back to UTC.
-
-These settings apply to every room this device is enrolled in, not to the
-account. Changing a device setting does not change any room's data.
+`PATCH` changes only the fields it gets. Only `quiet_hours` and
+`overdue_repeat_days` accept `null`. Quiet hours need two different times. An
+unknown time zone gives 422.
 
 ### Private policies
 
-All policy requests require this device's enrollment, even when its saved grant
-needs resuming. Settings remain drafts and never resume a grant. List and item
-UIDs must belong to the authorized room. A missing device or enrollment is 403;
-a target outside the room is 404. Each GET returns `policy` (the requested
-scope) and `effective` (the selected replacement). Item overrides replace list
-overrides, which replace the room default. `off` disables a scope; `inherit`
-resets it to its parent and keeps a durable reset time. Device pause and room
-opt-out always win.
+A policy says when to remind. An item policy replaces the list's, which replaces
+the room's. Pausing the device or opting out of the room always wins.
 
-PUT is a full replacement with `op_id`, `base_revision` (0 before the first
-policy row), `state` (`inherit`, `off`, or `replace`), and, for replacement,
-`preset` (`quiet`, `daily_summary`, `scheduled`, or `custom`). The room only
-accepts replacement. `scheduled` means one calendar day before and at due.
-Custom accepts `rules` and `summary_enabled`; `summary_time` (`HH:MM`) belongs
-to the room policy only. Other presets take no rules or summary flag. Off and
-inherit take neither preset, rules nor summary flag.
+- `GET` returns `policy` (this level) and `effective` (the one in use).
+- A missing device or enrollment gives 403. A list or item outside the room gives
+  404. A grant that needs resuming still allows these requests.
 
-Each custom rule is `{"kind":"relative","amount":1,"unit":"days"}`
-(units: `minutes`, `hours`, `days`, `weeks`) or
-`{"kind":"fixed","date":"YYYY-MM-DD","time":"HH:MM","timezone":"Europe/Oslo"}`.
-A fixed rule may include its own existing `id`. At most five normalized rules
-are allowed. New or changed fixed wall times must be future; unchanged rules
-keep their server ID, confirmed instant and activation even after they pass.
-Clients must not submit the server's instant or activation.
+`PUT` replaces the whole policy:
 
-Each returned policy has `scope`, `state`, `preset`, `summary_enabled`,
-`rules`, `revision` and `activated_at`. Returned relative rules use normalized
-`basis`, `amount`, and `key`; fixed rules include `id`, wall fields, `instant`
-and `activation`. Convert relative rules back to input units when saving; omit
-server-only fields. Policy writes never renew cookies, devices, or grants and
-never update the shared room feed.
+| Field | Value |
+|---|---|
+| `op_id`, `base_revision` | Required. `base_revision` is 0 for the first policy |
+| `state` | `replace`, `off` or `inherit` (use the level above). A room accepts only `replace` |
+| `preset` | Only with `replace`: `quiet`, `daily_summary`, `scheduled` (one day before, and when due) or `custom` |
+| `rules`, `summary_enabled` | Only with `custom` |
+| `summary_time` | Room policy only |
 
-## Internal effective policy
+There are at most five rules, of two kinds:
 
-The server resolves the policy and checks the grant in the same database
-transaction. For relative rules, the earliest eligible instant is the latest
-of the enrollment, selected policy, lower resets and due-cycle start times.
-Date-only items also use the device's all-day time activation. Changing the
-device time zone resets both the zone and all-day cutoffs. Changing only the
-all-day time leaves the zone cutoff alone. Overridden policies do not count.
-An instant exactly at the cutoff is eligible.
+```json
+{"kind": "relative", "amount": 1, "unit": "days"}
+{"kind": "fixed", "date": "2026-10-18", "time": "09:00", "timezone": "Europe/Oslo"}
+```
+
+- Units are `minutes`, `hours`, `days` and `weeks`.
+- A new or changed fixed rule must be in the future. Send its `id` to keep an
+  existing one, also after it has passed.
+- Returned policies have `scope`, `state`, `preset`, `summary_enabled`, `rules`,
+  `revision` and `activated_at`. Relative rules come back as `basis`, `amount` and
+  `key`: convert them to the input form before you save. Fixed rules also have
+  `instant` and `activation`: leave those out.
+
+### When a rule starts to count
+
+A relative rule reminds only at or after the latest of these start times: the
+enrollment, the policy in use, any later reset below it, and the item's due date
+being set. Items without a time also use the start of the device's all-day time.
+Changing the device time zone restarts the zone and the all-day time. Changing the
+all-day time restarts only that.
 
 ## Idempotency and revisions
 
-- Each personal write has its own store (`reminder_processed_ops`), split by
-  scope: `installation` (device settings) and `enrollment` (one room, including
-  policies). Policy hashes include their action and target. Shared
-  `op_id`s in list and item writes never collide with these.
-- The hash covers the **action** (enrollment POST or preferences PATCH) and the
-  body. The same `op_id` with the same body replays the stored result for that
-  action. The same `op_id` for the other action, or with another body, is
-  409 `op_id_reused` and changes nothing.
-- A replay applies nothing again. It does not move the activation time, does
-  not renew the device or grant, and sets no cookie.
-- Replays refresh only the dynamic `state` (`active`, `needs_resume`,
-  `opted_out`) inside the same transaction, so a grant cut since the first
-  response is reported as cut. Stored `revision` and other fields stay as first
-  returned.
-- A new PATCH or policy PUT with a stale `base_revision` returns 409
-  `revision_conflict`. Refresh and review. Saving unchanged preferences or
-  policies keeps the revision and activation time. Reordering rules alone
+- The same `op_id` with the same action and body returns the stored result and
+  applies nothing again. It renews nothing and sets no cookie. Only `state` is
+  refreshed.
+- The same `op_id` with another action or body gives 409 `op_id_reused`.
+- An old `base_revision` gives 409 `revision_conflict`. Read again and review.
+- Saving without a change keeps `revision` and `activated_at`. The order of rules
   does not count as a change.
-- Auth and the device cookie are checked before the op is looked up. On the
-  routes that need an existing device (`PATCH preferences` and `PATCH
-  preferences/device`), a forged or expired device cookie is 403
-  `not_enrolled`. `GET preferences` and `GET preferences/device` never fail
-  this way: without a usable device they report `not_enrolled` or `null`.
-  `POST enrollment` with such a cookie is different: it bootstraps a new device
-  with the current room authorization. It creates no client-chosen IDs.
+- These `op_id`s are stored apart from those of list and item writes.
+- A forged or expired device cookie gives 403 `not_enrolled` on writes that need a
+  device. `POST enrollment` makes a new device instead.
 
-**Lost first response:** a new device's first enrollment creates its cookie
-only in the response. If that response is lost, the client has no device
-cookie to retry with. The retry creates a second device, which is harmless
-but leaves an unused installation. Clients should not invent device IDs.
-
-## Limits and privacy
-
-- Stored device rows: a device may enroll in at most 20 rooms, and a room
-  may have at most 50 enrolled devices.
-- Request bodies are at most 64 KB, and unknown fields are 422.
-- The server stores the device secret only as a hash. A server operator
-  with database access can still read personal settings. Do not treat
-  these settings as hidden from the operator.
+If the answer to a device's first enrollment is lost, the retry makes a second
+device. The unused one is harmless.
 
 ## Item preview
 
-`POST /preview` requires the room cookie and this device's enrollment. It is
-read-only and accepts `{"item_uid": "<item UUID>", "draft": null}`. For compatibility, numeric database IDs remain accepted in policy paths and
-`item_id` remains accepted in preview; preview requires exactly one identifier.
-Omit `draft`
-for the saved effective policy. A draft is an item override with `state`,
-`preset`, `rules`, and `summary_enabled`, using the policy input format above;
-only `state` is required. Inherit previews the saved list/room parents. It does
-not accept shared due fields, server instants, cycle IDs or activation times.
-Foreign targets return 404; missing device/enrollment returns 403.
+`POST preview` saves nothing. The body is `{"item_uid": "<uuid>", "draft": null}`.
+Leave out `draft` to preview the saved policy. A draft is an item policy with
+`state` and, if needed, `preset`, `rules` and `summary_enabled`.
 
-The response contains `source`, `state`, `preset`, `timezone`,
-`disabled_reasons`, `provisional_fixed_ids`, and up to five `entries`. Each
-entry has `kind` (`rules` or `summary`), UTC `instant`, sorted `keys`, nullable
-UTC `deferred_until`, and nullable summary `local_day`. Fixed keys are
-`fixed:<id>`; relative keys use the normalized policy key. IDs in
-`provisional_fixed_ids` exist only for this preview and are not saved identities.
-Summary entries represent this item's contribution on an eligible local day,
-not a room aggregate or a promise that a notification will be sent. During
-quiet hours `deferred_until` is the room-summary eligibility time, not a
-promise to send individual alerts. Quiet windows include their start and exclude
-their end; both boundaries use the first occurrence of a repeated wall time.
-A repeated clock time does not reopen a window whose end has already passed.
-If `timezone_unavailable` is reported, a
-null deferral cannot be interpreted as no quiet adjustment. Quota, spacing,
-other items, history, catch-up and dispatch are not predicted.
+The answer has `source`, `state`, `preset`, `timezone`, `disabled_reasons`,
+`provisional_fixed_ids` (used only in this preview) and up to five future
+`entries`:
 
-Preview keeps only instants strictly after the current time. Timed items and
-fixed rules use the saved instant. Calendar offsets use local clock time.
-The server merges rules with eligible summary days and returns the first
-five entries. Deferral does not replace the original instant.
+| Field | Meaning |
+|---|---|
+| `kind` | `rules` or `summary` |
+| `instant` | When, in UTC |
+| `keys` | The rules behind it. Fixed rules are `fixed:<id>` |
+| `deferred_until` | The end of quiet hours in UTC, if they delay it, else `null` |
+| `local_day` | The day of a summary, else `null` |
+
+A preview does not promise a notification. It leaves out the daily cap, spacing,
+other items and past reminders. With `timezone_unavailable` in `disabled_reasons`,
+`deferred_until` says nothing about quiet hours.
+
+Old numeric IDs are still accepted: in policy paths, and as `item_id` in a preview
+instead of `item_uid`.
+
+## Limits and privacy
+
+A device can enroll in 20 rooms, and a room can have 50 devices. Someone with
+access to the database can read these settings.

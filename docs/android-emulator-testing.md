@@ -1,19 +1,17 @@
-# Opt-in Android emulator checks
+# Android emulator tests
 
-These checks run on a **disposable Android virtual phone**. They do not use
-production or the local `list.db`, and no other test command runs them.
-Along with the [browser suite](browser-testing.md), they provide our phone
-evidence. For real-device checks, see the [risk level](scope.md#risk-level).
+These tests run ListR in Chrome on a disposable virtual Android phone. They never
+use production or your local database. No other test command runs them.
 
-## Local setup
+## Set up once
 
-On a Linux host with KVM (`emulator -accel-check` must report usable):
+You need Linux with hardware virtualization (`emulator -accel-check` must say that
+it is usable) and Java 21.
 
-1. Install the [Android SDK command-line tools](https://developer.android.com/studio)
-   and a Java 21 runtime outside the repo. Review/approve only applicable SDK
-   terms; unrelated TV/automotive/XR licenses are not needed. With
-   `ANDROID_HOME="$HOME/Android/Sdk"` and `JAVA_HOME` pointing at your runtime,
-   install the relevant packages with Android CLI:
+1. Install the [Android command-line tools](https://developer.android.com/studio)
+   outside the repository. Accept only the licenses that these packages need. Set
+   `ANDROID_HOME="$HOME/Android/Sdk"` and `JAVA_HOME`. Then install the packages.
+   Here, `android` is `$ANDROID_HOME/cmdline-tools/latest/bin/android`:
 
    ```bash
    android --sdk="$ANDROID_HOME" --no-metrics sdk install emulator
@@ -21,49 +19,43 @@ On a Linux host with KVM (`emulator -accel-check` must report usable):
    android --sdk="$ANDROID_HOME" --no-metrics sdk install system-images/android-35/google_apis_playstore/x86_64
    ```
 
-   Here `android` means `$ANDROID_HOME/cmdline-tools/latest/bin/android`; it
-   does not need to be on your global `PATH`.
-2. Create the dedicated disposable AVD and boot it with KVM:
+2. Create the virtual phone. Do this only once:
 
    ```bash
    "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n listapp_api35 -k 'system-images;android-35;google_apis_playstore;x86_64' -d pixel_6
+   ```
+
+## Run
+
+1. Start the virtual phone and unlock it:
+
+   ```bash
    "$ANDROID_HOME/emulator/emulator" -avd listapp_api35 -no-audio -gpu swiftshader -no-snapshot
    ```
 
-   Create the AVD **only once**; do not overwrite an existing device.
-3. Complete Chrome's first-run terms/privacy choices **yourself** in the emulator
-   window. The tests do not press these buttons or sign in to Google. Unlock the
-   virtual phone before starting a test.
-4. Run the smoke check:
+2. The first time, open Chrome and answer its terms and privacy questions
+   yourself. The tests do not press those buttons.
+3. Run the tests from the repository root:
 
    ```bash
    ANDROID_HOME="$HOME/Android/Sdk" bun run --cwd frontend test:tier android
    ```
 
-   It builds the app if needed, takes the browser locks and uses a fresh test
-   database. The tests are in `frontend/android-tests/`.
-
 ## What it checks
 
-Two tests run against temporary ListR servers with fresh databases. Only those
-servers' ports are mapped into the emulator (`adb reverse`).
+- A private room opens in Chrome.
+- Installing from the password page gives no access. After sign-in, the installed
+  app keeps access when it is opened again.
+- The app recovers after airplane mode and a stopped server.
 
-- A private room opens in Android Chrome.
-- Installing from the password prompt does not grant access. After sign-in,
-  reopening and reloading the installed app keeps access.
-- With airplane mode on, the port mapping removed and the server stopped, a
-  request fails; after restoring all three, a reload recovers.
+It does not cover cold restarts, HTTPS cookies, offline use or real phones.
 
-It does not cover cold restarts, HTTPS cookies, offline viewing, or real
-phones. Keep offline-specific tests with the future offline feature.
+## Cleanup
 
-## Cleanup and safety
+- The tests remove their servers and port mappings.
+- They remove the test icon only if it is the only Chrome icon on the phone.
+  Otherwise, remove it by hand. Chrome's data is kept.
+- The tests fail, not skip, if the emulator is missing. They never use a real
+  phone.
 
-- Port mappings and servers are removed afterwards.
-- The test icon is removed only if it is the sole pinned Chrome shortcut on the
-  `listapp_api35` AVD; otherwise remove it by hand. Chrome data is not cleared.
-- Tests fail (not skip) if the emulator is missing or Chrome's first-run screen
-  is unfinished. `adb -e` targets the emulator, never a phone.
-
-How the checks work and past results are in
-[background](background/android-emulator-testing.md).
+Details and past results: [background](background/android-emulator-testing.md).

@@ -17,21 +17,13 @@ Share holders:
 | `GET /api/v1/share/{token}/events` | – | the live stream, like a room's, but `seq` is sent only when the list's seq changes |
 
 - The feed is always a full snapshot (`full: true`) of the list and its items.
-  It has `deletions: []` and the list's `slug` is `""`. `room` is `null` unless
-  the request's cookie for the list's room is valid at that moment. For a valid
-  cookie, the answer gives `{"slug", "name"}` for that room, so the page can
-  offer "back to room" and "Reset share link".
-
-  A missing, stale or other room's cookie gives `null`. No other part of a share
-  answer names the room.
-
-  `since` is checked as for rooms, but not used. `seq` is the list's own seq, not the
-  room's. It changes with this list's row, its items and their deletion rows,
-  but not with other lists. The link's op answers and stream send the same
-  number.
-
-  So `seq` of a share op answer is the next feed `seq` if nothing else
-  changed the list. See [change tracking](change-tracking.md).
+  It has `deletions: []` and the list's `slug` is `""`. `since` is checked as for
+  rooms, but not used.
+- `room` is `{"slug", "name"}` only when the request has a valid cookie for the
+  list's room. Otherwise it is `null`, and nothing in the answer names the room.
+- `seq` is the list's own number, not the room's. Other lists do not change it.
+  Op answers and the stream use the same number. See
+  [change tracking](change-tracking.md).
 - Ops: the list ops `list.tag_add`, `list.tag_remove`, `list.tag_settings`,
   `list.tag_color`, `list.tag_rename`, `list.visibility` and every item op. Other types (`room.rename`,
   `list.create`, `list.rename`, `list.delete`) are 422. A `list_uid` other
@@ -73,9 +65,8 @@ Admins (need admin sign-in; 401 `admin_required` first, as in [admin](api-admin.
  "expires_at": "2026-10-12T09:12:00Z", "revoked_at": null}
 ```
 
-- `status` is `active`, `revoked` or `expired` (revoked wins). The TypeScript
-  server also reports `inactive` at the five-room limit, before expiry or
-  revocation. Times are UTC.
+- `status` is `active`, `inactive` (it has made five rooms), `revoked` or
+  `expired`. Revoked wins over the others. Times are UTC.
 - An invitation is valid for 7 days and can create up to 5 rooms.
 - The token is only in the answer that issues it; only its sha256 is stored.
 - Listing deletes invitations that have been inactive for 7 days.
