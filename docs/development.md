@@ -85,3 +85,15 @@ only after `bun run build`; `bun run preview` shows that version.
 
 The site is published at `/listr-docs/` on the home server, for devices on the
 private network only. The previous version stays there as `listr-docs.previous`.
+
+The newest accepted docs are published in the background, normally in a few seconds:
+
+- when `integration` moves: `bun --no-env-file frontend/scripts/accept.ts <revision>`
+- when `main` moves: the [deploy script](deployment.md#backup-before-deploying)
+
+Moving a bookmark with plain `jj` publishes nothing. If the job fails, you get a
+desktop message, and the reason is in `~/.local/share/list_app/docs-publish.log`. To
+try again, run `bun run publish:latest` in `docs-site/`.
+
+The site can be ahead of the live app, because `integration` can hold work that is
+not deployed.

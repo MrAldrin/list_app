@@ -45,6 +45,9 @@ It stops before the push if any step fails:
    Backups are in `~/.local/share/list_app/backups/`.
 4. Offers to delete all but the two newest backups.
 5. Shows what will go live, and pushes after you type `y`.
+6. Starts a background job that publishes the
+   [documentation site](development.md#documentation-site). The deploy does not wait
+   for it, and a docs fault does not affect the app.
 
 | Option | Effect |
 | --- | --- |

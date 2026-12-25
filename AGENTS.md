@@ -93,9 +93,11 @@ Approval rules for these steps are [gates in the scope](docs/scope.md#gates).
   Preserve existing workspace edits. If `integration` is missing or conflicted,
   ask instead of choosing another baseline silently.
 - When accepting work, point `integration` at the completed change, not the
-  empty working-copy child (`jj bookmark set integration -r @-` when `@` is
-  empty). First inspect the current target and ancestry. Do not overwrite
-  unrelated accepted work.
+  empty working-copy child. Always move it with
+  `bun --no-env-file frontend/scripts/accept.ts <revision>` (`@-` when `@` is
+  empty), which also [publishes the docs](docs/development.md#documentation-site).
+  First inspect the current target and ancestry. Do not overwrite unrelated
+  accepted work.
 - Never rebase another agent's active work merely to tidy the graph.
 
 ## Workspace coordination (trial)
@@ -127,7 +129,7 @@ these guardrails after we have tried them. Do not remove them automatically.
   - Commit your own docs edits right away, naming only your files
     (`jj commit plans/x.md -m "..."`), so two agents' edits never share a change.
   - A committed shared-docs change is accepted: move `integration` up to it
-    (a [standing permission](docs/scope.md#standing-permissions)).
+    with the accept script (a [standing permission](docs/scope.md#standing-permissions)).
   - After `integration` moves for any reason, rebase the desk's open changes
     onto it (`jj rebase -s <first open change> -d integration`).
   - A finished feature is rebased onto `integration` from its own workspace;

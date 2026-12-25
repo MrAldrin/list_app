@@ -21,6 +21,9 @@ if test -d start-page/${name}; then
 fi
 mv "$next" start-page/${name}
 `;
-await $`tar -C dist -czf - . | ssh -o BatchMode=yes ${HOST} ${install}`.cwd(import.meta.dir);
-const status = await $`ssh -o BatchMode=yes ${HOST} tailscale status --json`.json();
+await $`tar -C dist -czf - . | ssh -o BatchMode=yes -o ConnectTimeout=15 ${HOST} ${install}`.cwd(
+	import.meta.dir
+);
+const status =
+	await $`ssh -o BatchMode=yes -o ConnectTimeout=15 ${HOST} tailscale status --json`.json();
 console.log(`Published https://${status.Self.DNSName.replace(/\.$/, '')}${BASE}/`);

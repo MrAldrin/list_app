@@ -10,8 +10,10 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 // Explicit starting sets. An area that is not listed runs everything; nothing is guessed.
 export const SCRIPTS: Record<string, string> = {
+	'frontend/scripts/accept.ts': 'frontend/scripts/accept.test.ts',
 	'frontend/scripts/backup-snapshot.js': 'frontend/scripts/deploy-backup.test.ts',
 	'frontend/scripts/deploy-backup.ts': 'frontend/scripts/deploy-backup.test.ts',
+	'frontend/scripts/publish-docs.ts': 'frontend/scripts/accept.test.ts',
 	'frontend/scripts/seed-test-data.ts': 'frontend/scripts/seed-test-data.test.ts',
 	'frontend/scripts/serve-local.ts': 'frontend/scripts/serve-local.test.ts'
 };

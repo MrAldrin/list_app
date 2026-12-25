@@ -148,6 +148,7 @@ function fake() {
 	const calls: string[][] = [];
 	const wait = vi.fn();
 	const ask = vi.fn<() => string | null>(() => 'y');
+	const docs = vi.fn(() => void calls.push(['docs']));
 	const state = { fail: '', sleep: 0, shipping: 'abc change', diff: '' };
 	function run(cmd: string[]) {
 		calls.push(cmd);
@@ -163,7 +164,8 @@ function fake() {
 		ask,
 		wait,
 		state,
-		start: (...args: string[]) => deploy(args, { dir, run, wait, ask, now }),
+		docs,
+		start: (...args: string[]) => deploy(args, { dir, run, wait, ask, now, docs }),
 		names: () => calls.map(([a, b]) => (['jj', 'railway'].includes(a) ? b : a))
 	};
 }
@@ -199,7 +201,8 @@ it('checks ancestry, tree and quality before backup, and again checks the tree b
 		'log',
 		'diff',
 		'bookmark',
-		'git'
+		'git',
+		'docs'
 	]);
 	expect(f.calls.slice(3, 7)).toEqual(
 		['lint', 'test:lint', 'check', 'test:coverage'].map((name) => [
@@ -207,7 +210,7 @@ it('checks ancestry, tree and quality before backup, and again checks the tree b
 			name
 		])
 	);
-	expect(f.calls.slice(-2)).toEqual([
+	expect(f.calls.slice(-3, -1)).toEqual([
 		['jj', 'bookmark', 'set', 'main', '-r', 'feature'],
 		['jj', 'git', 'push', '-b', 'main']
 	]);
@@ -257,7 +260,7 @@ it('has an explicit emergency bypass and a locked Chromium option', () => {
 	f.state.fail = 'test:coverage';
 	expect(f.start(...rev, '--skip-checks')).toBe(0);
 	expect(f.names()).not.toContain('bun');
-	expect(f.names().at(-1)).toBe('git');
+	expect(f.names().slice(-2)).toEqual(['git', 'docs']);
 	expect(console.warn).toHaveBeenCalled();
 	const g = fake();
 	g.start(...rev, '--browser');
@@ -308,6 +311,7 @@ it.each(['n', '', null, 'y', '--yes'])('cleanup and push require consent (%s)', 
 	const yes = answer === 'y' || answer === '--yes';
 	expect(f.start(...rev, ...(answer === '--yes' ? ['--yes'] : []))).toBe(yes ? 0 : 1);
 	expect(f.names().includes('git')).toBe(yes);
+	expect(f.docs).toHaveBeenCalledTimes(yes ? 1 : 0);
 	expect(olderBackups(dir)).toEqual(yes ? [] : [join(dir, names[0])]);
 	expect(existsSync(join(dir, names[1]))).toBe(true);
 	expect(existsSync(join(dir, names[2]))).toBe(true);
@@ -316,4 +320,10 @@ it.each(['n', '', null, 'y', '--yes'])('cleanup and push require consent (%s)', 
 		expect(console.log).toHaveBeenCalledWith('Delete these? [y/N] y');
 		expect(console.log).toHaveBeenCalledWith('Move main to feature and push? [y/N] y');
 	}
+});
+it('publishes no docs when the push fails', () => {
+	const f = fake();
+	f.state.fail = 'push';
+	expect(() => f.start(...rev)).toThrow('push');
+	expect(f.docs).not.toHaveBeenCalled();
 });

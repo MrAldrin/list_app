@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { publishDocs } from './publish-docs';
 
 const snapshot = fileURLToPath(new URL('./backup-snapshot.js', import.meta.url));
 const app = 'https://listapp-production-d627.up.railway.app/';
@@ -152,7 +153,8 @@ export function deploy(
 		dir = join(homedir(), '.local/share/list_app/backups'),
 		now = new Date(),
 		ask = (message: string): string | null => prompt(message),
-		wait = (seconds: number) => Bun.sleepSync(seconds * 1000)
+		wait = (seconds: number) => Bun.sleepSync(seconds * 1000),
+		docs = () => publishDocs()
 	} = {}
 ) {
 	const { values } = parseArgs({
@@ -235,6 +237,7 @@ export function deploy(
 	if (!values['skip-checks']) checkTree(run, rev);
 	run(['jj', 'bookmark', 'set', 'main', '-r', rev]);
 	console.log(run(['jj', 'git', 'push', '-b', 'main']));
+	docs();
 	return 0;
 }
 

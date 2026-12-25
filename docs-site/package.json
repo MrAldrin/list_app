@@ -7,7 +7,8 @@
 		"build": "bun sync.ts && astro build && bun check-site.ts",
 		"preview": "astro preview",
 		"check": "tsc --noEmit",
-		"publish": "bun publish.ts"
+		"publish": "bun publish.ts",
+		"publish:latest": "bun publish-latest.ts"
 	},
 	"dependencies": {
 		"@astrojs/starlight": "0.43.4",
