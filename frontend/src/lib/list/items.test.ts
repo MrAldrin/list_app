@@ -29,7 +29,7 @@ describe('itemSuggestions', () => {
 		]);
 	});
 
-	it('ranks most-added first, then by code point', () => {
+	it('ranks equal matches most-added first, then by code point', () => {
 		const items = [
 			{ name: 'be', add_count: 1 },
 			{ name: 'ae', add_count: 1 },
@@ -37,6 +37,31 @@ describe('itemSuggestions', () => {
 			{ name: 'de', add_count: 2 }
 		];
 		expect(itemSuggestions(items, 'e')).toEqual(['ce', 'de', 'ae', 'be']);
+	});
+
+	it('ranks the whole name, then its start, then a later word, then inside a word', () => {
+		const items = [
+			{ name: 'grovbrød', add_count: 9 },
+			{ name: 'godt brød', add_count: 5 },
+			{ name: 'brødskiver', add_count: 2 },
+			{ name: 'Brød', add_count: 1 }
+		];
+		expect(itemSuggestions(items, 'brød')).toEqual(['Brød', 'brødskiver', 'godt brød', 'grovbrød']);
+		expect(itemSuggestions(named('as', 'salt'), 's')).toEqual(['salt', 'as']);
+	});
+
+	it('starts a word after any sign, and looks past an earlier match inside a word', () => {
+		expect(itemSuggestions(named('ab-ost', 'aost', 'kost/ost', 'løst ost'), 'ost')).toEqual([
+			'ab-ost',
+			'kost/ost',
+			'løst ost',
+			'aost'
+		]);
+	});
+
+	it('ranks before it cuts to ten, so the typed word is never left out', () => {
+		const compounds = Array.from({ length: 12 }, (_, i) => ({ name: `a${i}ost`, add_count: 5 }));
+		expect(itemSuggestions([...compounds, { name: 'ost', add_count: 1 }], 'ost')[0]).toBe('ost');
 	});
 
 	it('keeps at most ten', () => {

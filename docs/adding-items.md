@@ -5,10 +5,15 @@ name already in the list. Until you tap it, it is a small pill with a **+**
 button, just above the phone's home indicator. Tap the field, or **+** while
 the field is blank, to start typing; the field then becomes a full-width bar on
 top of the keyboard. To close the keyboard, tap anywhere outside the bar. That
-tap does nothing else: it does not open or tick an item. The field shows up to ten matches above it, with the
-most-added match first. Scroll to see more. Each match shows its add count.
+tap does nothing else: it does not open or tick an item. The field shows up to ten matches above it. Scroll to
+see more. Each match shows its add count.
 Each row is as tall as its text, so a long name that wraps takes two lines.
 Arrow keys highlight a match without moving focus from the field.
+
+The best match is first: the exact name, then names that start with the text,
+then names where a later word starts with it, then names with the text inside a
+word. So `brød` shows "brød" before "grovbrød". Equal matches show the
+most-added name first.
 
 - With no suggestion highlighted, press **Enter** or select **Add** to add the
   text you typed, even if matching suggestions appear.

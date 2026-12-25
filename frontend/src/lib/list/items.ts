@@ -49,8 +49,24 @@ export const MAX_SUGGESTIONS = 10;
 export const USUAL_ITEM_MIN_ADD_COUNT = 2;
 
 /**
+ * How well a name matches the text; lower is better. 0: the whole name.
+ * 1: the start of the name. 2: the start of a later word. 3: inside a word,
+ * such as the end of a compound word. Both are `itemNameKey` values, and the
+ * name contains the text.
+ */
+function matchRank(name: string, text: string): number {
+	if (name === text) return 0;
+	if (name.startsWith(text)) return 1;
+	for (let at = name.indexOf(text); at !== -1; at = name.indexOf(text, at + 1)) {
+		if (!/[\p{L}\p{M}\p{N}]$/u.test(name.slice(0, at))) return 2;
+	}
+	return 3;
+}
+
+/**
  * Names the add field suggests while typing: the list's item names that
- * contain the typed text, most-added first, then by name, at most ten. Hidden
+ * contain the typed text, at most ten. The best match is first (`matchRank`);
+ * equal matches rank most-added first, then by name. Hidden
  * checked items count too, so typing finds them and a tap brings them back.
  */
 export function itemSuggestions(
@@ -60,14 +76,18 @@ export function itemSuggestions(
 	const text = itemNameKey(typed);
 	if (!text) return [];
 	// A name listed twice ranks by its highest count.
-	const counts = new Map<string, number>();
+	const matches = new Map<string, { rank: number; count: number }>();
 	for (const { name, add_count } of items) {
-		if (itemNameKey(name).includes(text)) {
-			counts.set(name, Math.max(counts.get(name) ?? 0, add_count));
-		}
+		const key = itemNameKey(name);
+		if (!key.includes(text)) continue;
+		const count = Math.max(matches.get(name)?.count ?? 0, add_count);
+		matches.set(name, { rank: matchRank(key, text), count });
 	}
-	return [...counts]
-		.sort(([a, countA], [b, countB]) => countB - countA || compareCodePoints(a, b))
+	return [...matches]
+		.sort(
+			([nameA, a], [nameB, b]) =>
+				a.rank - b.rank || b.count - a.count || compareCodePoints(nameA, nameB)
+		)
 		.map(([name]) => name)
 		.slice(0, MAX_SUGGESTIONS);
 }
