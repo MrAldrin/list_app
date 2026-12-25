@@ -155,6 +155,13 @@ for (const [width, height, pan, keyboard] of [
         });
         Object.defineProperty(window, 'visualViewport', { value: viewport });
     })();`);
+			// This test checks where the toasts are, not how long they stay. A toast
+			// goes after 2.5 s, which a busy machine needs for these steps.
+			await page.addInitScript(() => {
+				const start = window.setTimeout.bind(window);
+				window.setTimeout = ((run: () => void, wait?: number) =>
+					start(run, wait === 2_500 ? 60_000 : wait)) as typeof window.setTimeout;
+			});
 			await apiSignIn(page, server);
 			const names = ['almond', 'apple', 'apricot', 'avocado', 'bread', 'milk'];
 			const url = (await apiSeed(page, server, { Groceries: names })).Groceries;

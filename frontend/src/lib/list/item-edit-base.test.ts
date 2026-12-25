@@ -17,11 +17,8 @@ it.each([
 	{ date: '2026-11-11' },
 	{ due_time: '12:00' },
 	{ due_timezone: 'UTC' },
-	{ due_at: '2026-11-11T12:00:00Z' },
 	{ done: true },
-	{ completed_at: '2026-11-11T12:00:00Z' },
 	{ add_count: 3 },
-	{ added_at: '2026-11-11T12:00:00Z' },
 	{ uid: 'another-item' },
 	{ list_uid: 'another-list' }
 ] satisfies Partial<Item>[])(
@@ -32,6 +29,20 @@ it.each([
 		);
 	}
 );
+
+it('uses the settled version when only the times that the server sets changed', () => {
+	// An item opened before the server answered the add has the placeholder seq 0
+	// and this device's own time. Saving on that base would always be refused.
+	const unanswered = { ...opened, changed_seq: 0, added_at: '2026-11-11T12:00:00.123Z' };
+	const settled = {
+		...opened,
+		changed_seq: 6,
+		added_at: '2026-11-11T12:00:01Z',
+		completed_at: '2026-11-11T12:00:01Z',
+		due_at: '2026-11-12T12:00:00Z'
+	};
+	expect(itemEditBase(unanswered, settled)).toBe(settled);
+});
 
 it('keeps the opening base when the item disappeared', () => {
 	expect(itemEditBase(opened, undefined)).toBe(opened);

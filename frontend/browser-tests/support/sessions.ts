@@ -106,6 +106,32 @@ export async function waitForApiIdle(page: Page): Promise<void> {
 	}
 }
 
+/**
+ * WebKit only: leave or close a page after its requests ended, because WebKit
+ * reports each cancelled request as a page error. A test that cancels requests
+ * on purpose sets `expectsReloadCancel`; its page leaves at once.
+ */
+function settleBeforeLeaving(page: Page): void {
+	const settle = async () => {
+		if (!pageState(page).expectsReloadCancel) await waitForApiIdle(page);
+	};
+	const goto = page.goto.bind(page);
+	const reload = page.reload.bind(page);
+	const close = page.close.bind(page);
+	page.goto = async (...args) => {
+		await settle();
+		return goto(...args);
+	};
+	page.reload = async (...args) => {
+		await settle();
+		return reload(...args);
+	};
+	page.close = async (...args) => {
+		await settle();
+		return close(...args);
+	};
+}
+
 // WebKit reports a request that a reload cancels as a page error, e.g.
 // "/api/v1/rooms/<slug>/session due to access control checks."
 const RELOAD_CANCEL_ERROR = 'due to access control checks';
@@ -135,8 +161,17 @@ export class BrowserSessions {
 		await context.addInitScript("Object.defineProperty(navigator, 'share', {value: undefined})");
 		context.on('weberror', (error) => this.recordError(error));
 		// Persistent contexts already have one blank tab; do not leave a keeper.
+		const webkit = this.browser.browserType().name() === 'webkit';
 		const page = context.pages()[0] ?? (await context.newPage());
 		trackApiRequests(page, this.lostRequests);
+		if (webkit) {
+			settleBeforeLeaving(page);
+			// Pages that the test opens later in this context.
+			context.on('page', (opened) => {
+				trackApiRequests(opened, this.lostRequests);
+				settleBeforeLeaving(opened);
+			});
+		}
 		return page;
 	};
 

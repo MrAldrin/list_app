@@ -16,7 +16,7 @@ import {
 	boxOf
 } from './support/app';
 import { expect, test } from './support/fixtures';
-import { pageState } from './support/sessions';
+import { pageState, waitForApiIdle } from './support/sessions';
 import { savedOp } from './support/steps';
 
 test('edit item gives name and notes room on a phone', async ({ server, openSession }) => {
@@ -644,4 +644,40 @@ test('suggestions rank by add count and scroll', async ({ server, openSession })
 	await expect(options.last()).toHaveAttribute('aria-selected', 'true');
 	await expect(options.last()).toBeInViewport();
 	await expect(field).toBeFocused();
+});
+
+test('an item opened before the server answered its add can be saved', async ({
+	server,
+	openSession
+}) => {
+	const page = await openSession('phone', PHONE);
+	await apiSignIn(page, server);
+	const { Groceries: url } = await apiSeed(page, server, { Groceries: [] });
+	await openList(page, url, 'Groceries');
+
+	// A slow connection: the server has the item, but its answer is still on the way.
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route('**/ops', async (route) => {
+		if (!route.request().postData()?.includes('item.add')) return route.continue();
+		const response = await route.fetch();
+		await held;
+		await route.fulfill({ response });
+	});
+	await page.getByLabel('Add or Search').fill('eggs');
+	await page.getByLabel('Add or Search').press('Enter');
+	await page.getByRole('button', { name: /^eggs/ }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Description / Notes').fill('free range');
+
+	// The answer and the refreshed list arrive while the dialog is open.
+	const refreshed = page.waitForResponse((response) => response.url().includes('/changes'));
+	answer();
+	await refreshed;
+	await waitForApiIdle(page);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	expect(server.query("SELECT description FROM items WHERE name = 'eggs'")).toEqual([
+		['free range']
+	]);
 });

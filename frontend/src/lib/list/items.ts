@@ -12,6 +12,9 @@ import type { ToastKind } from '#lib/ui/toasts.svelte.ts';
 /** Keep a dialog's conflict base unless only tags changed while it was open. */
 export function itemEditBase(opened: Item, current: Item | undefined): Item {
 	if (!current) return opened;
+	// Not `added_at`, `completed_at` or `due_at`: the server sets them itself, so
+	// its answer to this device's own change (such as the add) replaces our
+	// estimate. Someone else's change to them also changes a field below.
 	const fields = [
 		'uid',
 		'list_uid',
@@ -21,11 +24,8 @@ export function itemEditBase(opened: Item, current: Item | undefined): Item {
 		'date',
 		'due_time',
 		'due_timezone',
-		'due_at',
 		'done',
-		'completed_at',
-		'add_count',
-		'added_at'
+		'add_count'
 	] as const satisfies readonly (keyof Item)[];
 	return fields.every((field) => opened[field] === current[field]) ? current : opened;
 }
