@@ -1,7 +1,6 @@
 /**
  * Svelte creation invitations: the admin issues and revokes a link; anyone with
- * the link creates a room and then signs in with its password. An invitation
- * never opens a room by itself.
+ * the link creates a room. The form then signs in with the chosen password.
  */
 import type { Page } from '@playwright/test';
 import { PHONE, adminSignIn, appUrl } from './support/app';
@@ -25,10 +24,9 @@ async function issueInvitation(page: Page, server: TestServer): Promise<string> 
 	return link;
 }
 
-async function fillForm(page: Page, name: string, password: string, confirmation = password) {
+async function fillForm(page: Page, name: string, password: string) {
 	await page.getByLabel('Room name').fill(name);
 	await page.getByLabel('Room password').fill(password);
-	await page.getByLabel('Confirm password').fill(confirmation);
 }
 
 test('issue create room and revoke', async ({ server, openSession }) => {
@@ -52,13 +50,13 @@ test('issue create room and revoke', async ({ server, openSession }) => {
 		server.query('SELECT COUNT(*) FROM room_invitations WHERE token_hash = ?', [token])
 	).toEqual([[0]]);
 
-	// A visitor without any sign-in opens the link. Mismatched passwords
-	// create nothing.
+	// A visitor without any sign-in opens the link. A short password
+	// creates nothing.
 	await visitor.goto(link);
 	await expect(visitor.getByRole('heading', { name: 'Create your room' })).toBeVisible();
-	await fillForm(visitor, 'Beach', 'beach-pw', 'other-pw');
+	await fillForm(visitor, 'Beach', 'abc');
 	await visitor.getByRole('button', { name: 'Create room' }).click();
-	await expect(visitor.getByText('Passwords do not match')).toBeVisible();
+	await expect(visitor.getByText('Password must be at least 4 characters')).toBeVisible();
 	expect(server.query('SELECT COUNT(*) FROM rooms')).toEqual([[1]]);
 
 	// A blank name shows the message.
@@ -66,16 +64,13 @@ test('issue create room and revoke', async ({ server, openSession }) => {
 	await visitor.getByRole('button', { name: 'Create room' }).click();
 	await expect(visitor.getByText('Room name must contain 1-100 characters.')).toBeVisible();
 
-	// Create the room: the room page asks for its password, never opens it.
+	// Create the room: it opens at once, with no second password prompt.
 	await fillForm(visitor, 'Beach', 'beach-pw');
-	await visitor.getByLabel('Confirm password').press('Enter');
+	await visitor.getByLabel('Room password').press('Enter');
 	await expect(visitor).toHaveURL(/\/room\/[\w-]+$/);
-	await expect(visitor.getByLabel('Room Password')).toBeVisible();
+	await expect(visitor.getByRole('button', { name: 'Add New List' })).toBeVisible();
 	const slug = visitor.url().split('/').at(-1)!;
 	expect(server.query('SELECT name FROM rooms WHERE slug = ?', [slug])).toEqual([['Beach']]);
-	await visitor.getByLabel('Room Password').fill('beach-pw');
-	await visitor.getByLabel('Room Password').press('Enter');
-	await expect(visitor.getByRole('button', { name: 'Add New List' })).toBeVisible();
 
 	// The new room shows in the admin overview after a refresh.
 	await owner.getByRole('button', { name: 'Refresh rooms' }).click();

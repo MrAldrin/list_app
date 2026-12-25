@@ -3,8 +3,9 @@
 1. Sign in at `/admin`.
 2. Under **Room invitations**, select **Generate 7-day invitation**.
 3. Copy and save the displayed link; the full link is shown only once.
-4. Share it with your group. Each person can choose a room name and password,
-   then sign in to their new room. They should keep the room URL and password.
+4. Share it with your group. Each person chooses a room name and password. The
+   new room then opens, already signed in. They should keep the room URL and
+   password.
 5. Use **Revoke** beside an active invitation to stop further room creation immediately.
 
 An invitation is reusable until seven days after generation and can create up to
@@ -38,8 +39,10 @@ timestamps in the separate `room_invitations` table. Public creation at
 `/create-room/{token}` rechecks expiry and revocation inside the room-creation
 transaction. An earlier valid page load is not enough to authorize creation. The
 admin [invitation endpoints](api-sharing.md#creation-invitations) check admin
-access on every call. Creators choose a room password, then use the normal
-room sign-in flow. Invitations do not introduce individual accounts. No rate
+access on every call. After creation, the page signs in with the chosen
+password through the normal room sign-in. If that fails, the room page asks for
+the password. The password field shows its text, so there is no confirm field.
+Invitations do not introduce individual accounts. No rate
 limiting or CAPTCHA is implemented for this feature.
 
 There is no abuse throttling, by agreement. Production should use HTTPS.

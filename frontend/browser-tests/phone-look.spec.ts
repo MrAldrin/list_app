@@ -8,7 +8,16 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { PHONE, addItem, createList, dismissToasts, roomAppUrl, signIn } from './support/app';
+import {
+	PHONE,
+	addItem,
+	adminSignIn,
+	appUrl,
+	createList,
+	dismissToasts,
+	roomAppUrl,
+	signIn
+} from './support/app';
 import { expect, test } from './support/fixtures';
 import { FRONTEND } from './support/server';
 
@@ -59,4 +68,12 @@ test('phone look', { tag: '@phone-look' }, async ({ server, openSession }) => {
 	await page.goto(roomAppUrl(server));
 	await page.getByRole('button', { name: 'Room menu' }).click();
 	await shot(page, '06-room-menu');
+
+	await page.goto(appUrl(server, 'admin'));
+	await adminSignIn(page, server);
+	await page.getByRole('button', { name: 'Generate 7-day invitation' }).click();
+	const invitation = await page.getByLabel('Invitation link').inputValue();
+	await page.goto(invitation);
+	await expect(page.getByLabel('Room name')).toBeVisible();
+	await shot(page, '07-create-room');
 });

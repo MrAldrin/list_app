@@ -114,6 +114,8 @@ surface InvitationVisitor {
         -- Check again as part of creation: the room and the count increase
         -- together, or neither does. Deleting a created room gives no use back.
         -- A successful creation returns the room name and link, not a session.
-        -- The visitor opens the new room and signs in with the chosen password.
+        -- The page then signs in with the chosen password (SignIn in
+        -- room-access.allium) and opens the room. If that sign-in fails, the
+        -- room page asks for the password.
         -- The invitation gives no access to that room or to any other room.
 }

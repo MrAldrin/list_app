@@ -40,7 +40,7 @@ bun run test:tier phone-look
 ```
 
 It walks the main phone flow (sign in, room, list, long list scrolled, search
-while typing, room menu) in WebKit at iPhone size and saves the screenshots to
+while typing, room menu, create a room) in WebKit at iPhone size and saves the screenshots to
 `.phone-look/` (ignored by jj). The test only proves that the flow runs. The
 agent looks for blur, hidden or moved bars, overlaps and gaps. Add a screenshot
 when you change a screen that the flow does not show. It does not replace a
