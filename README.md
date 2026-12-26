@@ -45,7 +45,7 @@ One Bun process serves both the API and the Svelte app. The
 
 ## Run it yourself
 
-Use Node 24 and [Bun](https://bun.sh) 1.4.4. From the repository root,
+Use Node 26 and [Bun](https://bun.sh) 1.4.4. From the repository root,
 copy `.env.example` to `.env` if needed. Set a private `APP_PASSWORD`.
 Run the database command once to create a local Home room:
 

@@ -1,13 +1,6 @@
-import { Temporal as fallback } from '@js-temporal/polyfill';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { quietEnd, upcoming } from './reminder-preview';
 import { relativeRule, type Rule } from './reminder-rules';
-
-// Node 24 lacks Temporal; Bun provides it.
-beforeAll(() => {
-	if (!globalThis.Temporal) vi.stubGlobal('Temporal', fallback);
-});
-afterAll(() => vi.unstubAllGlobals());
 
 type Input = Parameters<typeof upcoming>[0];
 const enrolled = '2026-01-01T00:00:00.000Z';

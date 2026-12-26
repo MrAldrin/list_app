@@ -4,7 +4,7 @@ How to run, change and check ListR on your own computer.
 
 ## Local setup
 
-You need Node 24, for example through [fnm](https://github.com/Schniz/fnm), and
+You need Node 26, for example through [fnm](https://github.com/Schniz/fnm), and
 [Bun](https://bun.sh). The [frontend guide](../frontend/README.md#setup) names the
 exact Bun version. From the repository root:
 

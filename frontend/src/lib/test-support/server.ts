@@ -5,7 +5,6 @@ import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Temporal as fallback } from '@js-temporal/polyfill';
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 
@@ -39,7 +38,6 @@ export function serverDatabase({ fastRoomHashes = false } = {}) {
 	let directory: string;
 	let template: string;
 	let db: DatabaseSync;
-	const needsBase64 = !Uint8Array.fromBase64;
 	beforeAll(() => {
 		directory = mkdtempSync(join(tmpdir(), 'listr-handler-'));
 		template = join(directory, 'template.db');
@@ -54,13 +52,6 @@ export function serverDatabase({ fastRoomHashes = false } = {}) {
 		vi.stubEnv('DB_PATH', filename);
 		vi.stubEnv('APP_PASSWORD', password);
 		vi.stubEnv('MODE', 'typescript-server');
-		// Node 24 lacks these two standard APIs that Bun provides.
-		if (needsBase64)
-			Object.defineProperty(Uint8Array, 'fromBase64', {
-				configurable: true,
-				value: (value: string) => Uint8Array.from(Buffer.from(value, 'base64'))
-			});
-		if (!globalThis.Temporal) vi.stubGlobal('Temporal', fallback);
 		vi.stubGlobal('Bun', {
 			password: {
 				verify: async (...args: unknown[]) => bcrypt('verify', args),
@@ -80,7 +71,6 @@ export function serverDatabase({ fastRoomHashes = false } = {}) {
 			await (await import('../server/runtime')).runtime.dispose();
 		} finally {
 			db.close();
-			if (needsBase64) Reflect.deleteProperty(Uint8Array, 'fromBase64');
 			vi.unstubAllEnvs();
 			vi.unstubAllGlobals();
 		}

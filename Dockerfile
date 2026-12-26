@@ -1,7 +1,7 @@
 # Pinned package manager and Vite runtime; Node handles other tool shebangs.
 FROM docker.io/oven/bun:1.4.4 AS bun
 
-FROM node:24-slim AS frontend-toolchain
+FROM node:26-slim AS frontend-toolchain
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/bun.lock ./

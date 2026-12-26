@@ -5,14 +5,14 @@ See [architecture](../ARCHITECTURE.md).
 
 ## Setup
 
-Use Node 24 via [fnm](https://github.com/Schniz/fnm) and **Bun 1.4.4** for
+Use Node 26 via [fnm](https://github.com/Schniz/fnm) and **Bun 1.4.4** for
 package installation and Vite builds. Install that Bun version with the
 [official installer](https://bun.sh/docs/installation). `packageManager` in
 `package.json` records the version; it does not install or enforce it.
 Do not install project packages globally. Run every command from this folder.
 
 ```sh
-fnm use        # picks Node 24 from .node-version
+fnm use        # picks Node 26 from .node-version
 bun --version  # must print 1.4.4
 bun install --frozen-lockfile
 ```
