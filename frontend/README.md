@@ -49,7 +49,8 @@ Bun after server edits.
 
 `bun run build:ts` builds the app and server in `build-ts/`. Start it from
 the repository root as in the [quick start](../README.md#run-it-yourself).
-Use only a test database. The server never creates or migrates it.
+Use only a test database. The server never creates it, but it applies
+[migrations](../docs/deployment.md#schema-migrations) when it starts.
 The pinned Bun adapter patch adds security and cache headers even for
 assets that bypass SvelteKit hooks. A missing worker returns 404.
 

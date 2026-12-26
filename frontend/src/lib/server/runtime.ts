@@ -1,9 +1,8 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
 import { Config, Context, Effect, Layer, Logger, ManagedRuntime, Redacted } from 'effect';
-import { itemNameKey } from './op-name-keys';
+import { addSqlFunctions, migrate } from './database';
 import { maintainFeedDeletions } from './deletion-retention';
 import { maintainOpAnswers } from './op-retention';
-import { trimText } from '#lib/trim-text.ts';
 import { isAbsolute } from 'node:path';
 
 export class ServerConfig extends Context.Tag('listr/ServerConfig')<
@@ -33,12 +32,8 @@ const DatabaseLive = Layer.unwrapEffect(
 			filename,
 			create: false,
 			onOpen(db) {
-				db.function('listr_normalize_item_name', { deterministic: true }, (value: unknown) =>
-					typeof value === 'string' ? trimText(value) : null
-				);
-				db.function('listr_item_name_key', { deterministic: true }, (value: unknown) =>
-					typeof value === 'string' ? itemNameKey(value) : ''
-				);
+				addSqlFunctions(db);
+				migrate(db);
 			}
 		})
 	)
@@ -69,5 +64,8 @@ export const checkDatabase = Effect.gen(function* () {
 	yield* sql`SELECT slug, authorization_version FROM rooms LIMIT 0`;
 	yield* sql`SELECT token_hash, authorization_version FROM room_access_tokens LIMIT 0`;
 	yield* sql`SELECT token_hash, status, revision FROM reminder_enrollments LIMIT 0`;
-	yield* Effect.logInfo('TypeScript server opened the database');
+	const [schema] = yield* sql<{ user_version: number }>`PRAGMA user_version`;
+	yield* Effect.logInfo('TypeScript server opened the database').pipe(
+		Effect.annotateLogs({ schemaVersion: schema?.user_version })
+	);
 });

@@ -1,8 +1,9 @@
-// Development only. Never imported by the server; no migrations or implicit path.
+// Development only. Never imported by the server; no implicit path.
 import { Database } from 'bun:sqlite';
 import { randomBytes } from 'node:crypto';
 import { closeSync, openSync, readFileSync, unlinkSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import { addSqlFunctions, migrate } from '../src/lib/server/database';
 
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
@@ -22,6 +23,8 @@ export function createTestDatabase(path: string, password: string, cost = 12) {
 				hash
 			]);
 		})();
+		addSqlFunctions(db);
+		migrate(db);
 	} catch (error) {
 		unlinkSync(path);
 		throw error;

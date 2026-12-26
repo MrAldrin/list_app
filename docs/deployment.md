@@ -106,16 +106,43 @@ cookies behave.
 ## Storage and process limits
 
 - Run exactly one app instance against the database.
-- The server never creates or changes the database structure. It refuses to start
-  if the file is missing.
+- The server never creates the database. It refuses to start if the file is missing.
+  It changes the structure only through [migrations](#schema-migrations).
 - The database uses write-ahead logging (WAL) and waits up to five seconds when it
   is busy.
 
 ### Schema migrations
 
-There is no migration tool, so do not deploy a schema change. The
-[database command](../README.md#run-it-yourself) makes new local databases only.
-Never use it on production.
+The schema is the layout of the database: its tables, columns and triggers. A
+migration is SQL that changes the layout and keeps the data.
+
+The server applies missing migrations when it starts, before it answers any
+request. It applies all of them or none. If one fails, the database stays as it
+was and the server does not start. The version number is SQLite's
+`user_version`; the startup log shows it as `schemaVersion`.
+
+To change the schema, append one SQL text to `migrations` in
+`frontend/src/lib/server/database.ts`:
+
+```ts
+const migrations: readonly string[] = [
+	// 19: item categories
+	`ALTER TABLE items ADD COLUMN category TEXT`
+];
+```
+
+- Never edit or remove a migration that is live. Add a new one.
+- Do not edit `frontend/scripts/schema.sql`. New local databases start from it and
+  then get the same migrations.
+- Do not write `BEGIN`, `COMMIT` or `PRAGMA` in a migration.
+- A rebuilt table loses its [triggers](change-tracking.md#rules-for-code).
+- Before the deploy, start the server on a copy of a verified backup.
+- An older server refuses a newer database. After a migration is live, fix a
+  problem with a new deploy, or restore the backup that the deploy made. A restore
+  loses the changes that people made after the backup.
+
+The [database command](../README.md#run-it-yourself) makes new local databases
+only. Never use it on production.
 
 ### Production image
 

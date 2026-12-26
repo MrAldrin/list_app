@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { trimText } from '../src/lib/trim-text';
+import { migrate as migrateBun } from '../src/lib/server/database';
 import { itemNameKey } from '../src/lib/server/op-name-keys';
+import { Database } from '../src/lib/test-support/node-sqlite';
+
+// The tests run under Node with a stand-in for Bun's database class.
+const migrate = migrateBun as unknown as (db: Database, steps?: string[]) => number;
 
 let dir: string;
 let path: string;
@@ -54,6 +59,44 @@ it('seeds just Home with the supported schema and Unicode version', () => {
 	expect(db.prepare('SELECT * FROM lists').all()).toEqual([]);
 	expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 	expect(db.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }]);
+});
+
+it('is ready for the server, which refuses a newer or older database', () => {
+	using db = new Database(path, { create: false });
+	expect(migrate(db)).toBe(18);
+	db.run('PRAGMA user_version = 19');
+	expect(() => migrate(db)).toThrow('version 19 is not supported');
+	db.run('PRAGMA user_version = 17');
+	expect(() => migrate(db)).toThrow('version 17 is not supported');
+	expect(db.isTransaction).toBe(false);
+});
+
+it('applies each missing migration once and keeps the data', () => {
+	using db = new Database(path, { create: false });
+	const color = "ALTER TABLE rooms ADD COLUMN color TEXT; UPDATE rooms SET color='blue'";
+	const rename = "UPDATE rooms SET color=color||'!'";
+	const rooms = () => db.prepare('SELECT name,color FROM rooms').all();
+	expect(migrate(db, [color])).toBe(19);
+	expect(rooms()).toEqual([{ name: 'Home', color: 'blue' }]);
+	expect(migrate(db, [color, rename])).toBe(20);
+	expect(migrate(db, [color, rename])).toBe(20);
+	expect(rooms()).toEqual([{ name: 'Home', color: 'blue!' }]);
+	expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 20 });
+});
+
+it.each([
+	['a later migration has an error', 'UPDATE missing SET x=1', /no such table/],
+	[
+		'a migration breaks a link between tables',
+		"INSERT INTO room_access_tokens(token_hash,room_id,authorization_version) VALUES ('x',999,1)",
+		/broke a link/
+	]
+])('changes nothing if %s', (_, sql, message) => {
+	using db = new Database(path, { create: false });
+	expect(() => migrate(db, ['CREATE TABLE extra(x)', sql])).toThrow(message);
+	expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 18 });
+	expect(db.prepare("SELECT name FROM sqlite_master WHERE name='extra'").all()).toEqual([]);
+	expect(db.prepare('SELECT * FROM room_access_tokens').all()).toEqual([]);
 });
 
 it('rejects invalid direct writes without advancing the change feed or reusing item IDs', () => {
