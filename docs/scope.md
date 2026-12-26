@@ -23,7 +23,7 @@ Ship and fix forward.
   relevant tests selected with the change selector or test tiers, and the small
   browser smoke set on Chromium. Run the Android emulator
   suite when relevant. The full browser suite is a separate, non-blocking
-  nightly check; see [browser testing](browser-testing.md#test-tiers).
+  check after broad changes; see [browser testing](browser-testing.md#test-tiers).
 - Keep manual checks to a minimum. Do not ask the owner to test on a phone,
   over Tailscale or in a staging environment before deploying. The owner sees
   changes live after the push.

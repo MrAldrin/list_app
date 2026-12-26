@@ -39,7 +39,7 @@ The tests need `frontend/build-ts/`. They build it when it is missing or old.
 - Add `--list` to see the tests without running them.
 - `frontend/scripts/test-tier.test.ts` holds the approved lists for `smoke` and
   `core`. Change it to add or remove a test.
-- `full` runs nightly and after broad changes. A failure there does not block a
+- Run `full` after broad changes. No schedule starts it. A failure there does not block a
   deploy. The [deployment checklist](deployment.md#deployment-checklist) does.
 
 ### One suite at a time
