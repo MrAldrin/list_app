@@ -98,6 +98,8 @@ Approval rules for these steps are [gates in the scope](docs/scope.md#gates).
   empty), which also [publishes the docs](docs/development.md#documentation-site).
   First inspect the current target and ancestry. Do not overwrite unrelated
   accepted work.
+- After you move `integration`, push it (`jj git push -b integration`; this does
+  not deploy). Then delete the task bookmarks it contains, here and on GitHub.
 - Never rebase another agent's active work merely to tidy the graph.
 
 ## Workspace coordination (trial)
