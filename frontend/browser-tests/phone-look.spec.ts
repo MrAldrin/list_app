@@ -109,6 +109,7 @@ async function picturesLook(
 	const openMilk = () => page.getByRole('button', { name: /^milk/ }).click();
 	await openMilk();
 	const dialog = page.getByRole('dialog', { name: 'Edit Item' });
+	await shot(page, '08b-item-simple');
 	await dialog
 		.getByRole('textbox', { name: 'Description / Notes' })
 		.fill('This kind: https://shop.test/milk or https://www.other-shop.test/a');
@@ -122,10 +123,11 @@ async function picturesLook(
 		{ name: 'c.bmp', mimeType: 'image/bmp', buffer: bitmap(300, 900) }
 	]);
 	await expect(dialog.getByRole('list', { name: 'Pictures' }).locator('img')).toHaveCount(3);
-	await dialog.getByRole('button', { name: 'Add picture' }).scrollIntoViewIfNeeded();
 	await shot(page, '09-item-pictures');
-	await dialog.getByRole('list', { name: 'Links in notes' }).scrollIntoViewIfNeeded();
-	await shot(page, '10-item-links');
+	await dialog.getByLabel('Date', { exact: true }).fill('2027-01-02');
+	await shot(page, '10-item-date');
+	await dialog.getByLabel('Due time (optional)').fill('14:00');
+	await shot(page, '10b-item-time');
 	await dialog.getByRole('button', { name: 'Picture 1' }).click();
 	await expect(page.getByRole('img', { name: 'Enlarged' })).toBeVisible();
 	await shot(page, '11-picture-enlarged');

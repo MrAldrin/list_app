@@ -1,9 +1,10 @@
 # Pictures on items
 
-An item can have up to 4 pictures. Open the item and tap **Add picture** below the
-notes. The phone offers its camera and its saved photos.
+An item can have up to 4 pictures. Open the item and tap **Picture** below the
+notes. With a date, the button shows only its icon. The phone offers its camera and its saved photos.
 
 - Adding and deleting work at once, not on **Save**. Both need a connection.
+- Pictures show in the notes box, below the text and after the pictures of links.
 - Tap a picture to enlarge or delete it. A deleted picture cannot come back, so the
   app asks first.
 - Undo of an item delete also brings its pictures back.
@@ -13,10 +14,10 @@ notes. The phone offers its camera and its saved photos.
 
 ## Links in notes
 
-Links in the saved notes show below them, and open the site. If the page has a
-picture, it shows beside the link. A new link shows after **Save**. These pictures
-do not count toward the 4. Some sites refuse the request or need sign-in; then only
-the link shows.
+Links in the saved notes show as small tiles below the text, and open the site.
+A tile has the picture of the page and the name of the site. A new link shows after **Save**. These pictures
+do not count toward the 4. Some sites refuse the request or need sign-in; then the
+tile has only the name.
 
 ## How it works
 

@@ -1,28 +1,32 @@
 <!--
-	"Edit Item": name, description, quantity and date, saved together (or not at all).
-	The date is optional: "Clear" removes it. Enter in the name field saves.
-	Pictures are below the notes; they are added and deleted at once, not on Save.
+	"Edit Item": name, notes, quantity and date, saved together (or not at all).
+	It shows only what is in use: a time needs a date, and the time zone needs a
+	time. Enter in the name field saves.
+	Pictures are in the notes box; they are added and deleted at once, not on Save.
 	Tags are chips that change at once, not on Save: one tag per item in single
 	mode, several in multi mode.
-	A muted line shows how often the item was added and when it was last added
-	(it is not editable).
+	A remark beside the title shows how often and when the item was last added.
 	The delete button deletes the item (with undo).
 	It starts with the item as it was when the dialog opened. Save keeps that
 	version as `base_seq` unless only tags changed; see `itemEditBase`.
 -->
 <script lang="ts">
 	import { PERSONAL_REMINDER_SETTINGS_ENABLED } from '#lib/reminders/personal-reminders.ts';
+	import { MAX_ITEM_PICTURES } from '#lib/picture-limits.ts';
 	import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH } from '#lib/ui/field-limits.ts';
 	import { untrack } from 'svelte';
 	import type { Item, RoomHandle, TagSettings } from '#lib/data/index.ts';
 	import FormDialog from '#lib/ui/FormDialog.svelte';
 	import PolicyEditor from '#lib/reminders/PolicyEditor.svelte';
+	import AddPicture from './AddPicture.svelte';
+	import DuePicker from './DuePicker.svelte';
 	import ItemPictures, { type LinkPicture, type Picture } from './ItemPictures.svelte';
 	import PictureViewer from './PictureViewer.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { addedLabel, lastAddedLabel, stepQuantity } from './items';
+	import NeedsConnection from '#lib/ui/NeedsConnection.svelte';
+	import { addedLabel, stepQuantity } from './items';
 	import { tagColor } from './tags';
-	import { canonicalTimeZone, DEFAULT_TIME_ZONE, validTime } from './time-zone';
+	import { canonicalTimeZone, DEFAULT_TIME_ZONE } from './time-zone';
 	import { deviceZone } from '#lib/reminders/device-zone.svelte.ts';
 
 	let {
@@ -77,11 +81,10 @@
 
 	let remindersOpen = $state(false);
 	let viewing = $state.raw<Picture | null>(null);
-	const lastAdded = $derived(lastAddedLabel(item.added_at));
 
 	const nameId = $props.id();
 	const descriptionId = `${nameId}-description`;
-	const dateId = `${nameId}-date`;
+	const hintId = `${nameId}-offline`;
 	const tagsId = `${nameId}-tags`;
 	// `untrack`: start with the values at opening; live changes by someone
 	// else do not overwrite what is being typed.
@@ -99,11 +102,19 @@
 	);
 	const canonicalZone = $derived(canonicalTimeZone(dueTimezone));
 	const validZone = $derived(!!canonicalZone || (unchangedDue && !!item.due_at));
-	const validDue = $derived(!date || !dueTime || (validTime(dueTime) && validZone));
+	// A new time gets this device's zone; without a time there is no zone.
+	function setTime(time: string) {
+		dueTime = time;
+		if (!time) dueTimezone = '';
+		else if (!dueTimezone)
+			dueTimezone = (reminderRoom && deviceZone(reminderRoom)) || DEFAULT_TIME_ZONE;
+	}
+	const validDue = $derived(!date || !dueTime || validZone);
 </script>
 
 <FormDialog
 	title="Edit Item"
+	aside={addedLabel(item.add_count, item.added_at)}
 	submitLabel="Save"
 	submitDisabled={!canEdit || !validDue}
 	focusBox
@@ -135,16 +146,17 @@
 			event.currentTarget.form?.requestSubmit();
 		}}></textarea>
 	<label for={descriptionId}>Description / Notes</label>
-	<textarea
-		class="description"
-		id={descriptionId}
-		bind:value={description}
-		maxlength={MAX_DESCRIPTION_LENGTH}
-		rows="8"></textarea>
-	<ItemPictures {pictures} {links} {online} onAdd={onAddPicture} onView={(it) => (viewing = it)} />
-	<div class="quantity">
-		<span id="{nameId}-quantity">Quantity</span>
-		<div class="stepper" role="group" aria-labelledby="{nameId}-quantity">
+	<div class="notes">
+		<textarea
+			class="description"
+			id={descriptionId}
+			bind:value={description}
+			maxlength={MAX_DESCRIPTION_LENGTH}
+			rows="4"></textarea>
+		<ItemPictures {pictures} {links} onView={(it) => (viewing = it)} />
+	</div>
+	<div class="options">
+		<div class="stepper" role="group" aria-label="Quantity">
 			<button
 				type="button"
 				aria-label="Less"
@@ -163,68 +175,21 @@
 				<Icon name="add" />
 			</button>
 		</div>
+		<DuePicker bind:date bind:time={() => dueTime, setTime} disabled={!canEdit} />
+		<AddPicture count={pictures.length} {online} compact={!!date} {hintId} onAdd={onAddPicture} />
 	</div>
-	<label for={dateId}>Date</label>
-	<div class="date-row">
-		<input
-			id={dateId}
-			type="date"
-			bind:value={date}
-			onchange={() => {
-				if (!date) {
-					dueTime = '';
-					dueTimezone = '';
-				}
-			}}
-		/>
-		<button
-			type="button"
-			disabled={!canEdit || !date}
-			onclick={() => {
-				date = '';
-				dueTime = '';
-				dueTimezone = '';
-			}}
-		>
-			Clear
-		</button>
-	</div>
-	{#if date}
-		<label for="{nameId}-due-time">Due time (optional)</label>
-		<input
-			id="{nameId}-due-time"
-			type="text"
-			inputmode="text"
-			placeholder="HH:MM"
-			maxlength="5"
-			bind:value={dueTime}
-			oninput={() => {
-				if (dueTime && !dueTimezone)
-					dueTimezone = (reminderRoom && deviceZone(reminderRoom)) || DEFAULT_TIME_ZONE;
-			}}
-			onchange={() => {
-				if (!dueTime) dueTimezone = '';
-			}}
-		/>
-		{#if dueTime}
-			{#if !validTime(dueTime)}<p role="alert">Enter a time as HH:MM (00:00–23:59).</p>{/if}
-			<p class="added">Time zone: {dueTimezone}</p>
-			<details>
-				<summary>Change time zone</summary>
-				<label for="{nameId}-due-zone">Time zone (for example Europe/Oslo)</label>
-				<input
-					id="{nameId}-due-zone"
-					bind:value={dueTimezone}
-					autocomplete="off"
-					aria-invalid={!validZone}
-					aria-describedby={!validZone ? `${nameId}-zone-error` : undefined}
-				/>
-			</details>
-			{#if !validZone}
-				<p id="{nameId}-zone-error" class="added" role="alert">
-					Enter a valid time zone, up to 64 characters, such as Europe/Oslo.
-				</p>
-			{/if}
+	<NeedsConnection id={hintId} show={!online && pictures.length < MAX_ITEM_PICTURES} />
+	{#if date && dueTime}
+		<details>
+			<summary>Time zone: {dueTimezone}</summary>
+			<label for="{nameId}-due-zone">Time zone (for example Europe/Oslo)</label>
+			<input
+				id="{nameId}-due-zone"
+				bind:value={dueTimezone}
+				autocomplete="off"
+				aria-invalid={!validZone}
+				aria-describedby={!validZone ? `${nameId}-zone-error` : undefined}
+			/>
 			{#if canonicalZone && !(unchangedDue && item.due_at) && canonicalZone !== dueTimezone.trim()}
 				<p class="added">Time zone saved as: {canonicalZone}</p>
 			{/if}
@@ -233,6 +198,11 @@
 			{:else}
 				<p class="added">The time will be confirmed when saved.</p>
 			{/if}
+		</details>
+		{#if !validZone}
+			<p id="{nameId}-zone-error" class="added" role="alert">
+				Enter a valid time zone, up to 64 characters, such as Europe/Oslo.
+			</p>
 		{/if}
 	{/if}
 	{#if PERSONAL_REMINDER_SETTINGS_ENABLED && reminderRoom && item.date}
@@ -264,10 +234,6 @@
 		{#if tagSettings.mode === 'single'}
 			<p class="added">One tag per item: a tap on another tag replaces this one.</p>
 		{/if}
-	{/if}
-	<p class="added">{addedLabel(item.add_count)}</p>
-	{#if lastAdded}
-		<p class="added">{lastAdded}</p>
 	{/if}
 	{#snippet leading()}
 		<button
@@ -301,27 +267,49 @@
 {/if}
 
 <style>
-	.name {
+	/* The fields grow with their text. `rows` gives the height in browsers
+	   that do not know `field-sizing`. */
+	textarea {
 		resize: none;
+		field-sizing: content;
+		max-height: clamp(7rem, calc(var(--keyboard-view-height, 100dvh) * 0.28), 15rem);
+	}
+
+	/* One box around the notes text and the pictures. */
+	.notes {
+		border: 1px solid var(--control-border);
+		border-radius: var(--radius);
 	}
 
 	.description {
-		height: clamp(7rem, calc(var(--keyboard-view-height, 100dvh) * 0.28), 15rem);
+		display: block;
+		width: 100%;
+		min-height: 4.5rem;
+		border: none;
+		background: none;
 	}
 
-	.quantity {
+	.description:focus {
+		outline: none;
+	}
+
+	.notes:has(.description:focus) {
+		outline: 3px solid var(--focus);
+		outline-offset: 2px;
+	}
+
+	/* Quantity, date and picture side by side; they wrap with very large text. */
+	.options {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding-left: 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		font-weight: 600;
+		flex-wrap: wrap;
+		gap: 0.375rem;
 	}
 
 	.stepper {
 		display: flex;
 		align-items: center;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
 	}
 
 	.stepper button {
@@ -332,26 +320,16 @@
 	}
 
 	output {
-		min-width: 2rem;
+		min-width: 1.125rem;
 		text-align: center;
 		font-weight: 700;
 	}
 
-	.date-row {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.date-row input {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.date-row button {
+	summary {
 		min-height: var(--touch);
-		padding: 0 0.5rem;
-		color: var(--primary);
+		align-content: center;
+		color: var(--text-muted);
+		font-size: 0.875rem;
 	}
 
 	.label {

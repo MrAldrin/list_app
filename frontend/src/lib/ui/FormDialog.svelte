@@ -10,6 +10,7 @@
 
 	let {
 		title,
+		aside,
 		submitLabel,
 		danger = false,
 		submitDisabled = false,
@@ -21,6 +22,8 @@
 		children
 	}: {
 		title: string;
+		/** A short muted remark beside the title. */
+		aside?: string;
 		submitLabel: string;
 		/** A red submit button, for a change that cannot be undone. */
 		danger?: boolean;
@@ -52,7 +55,7 @@
 	}
 </script>
 
-<Dialog {title} {onClose} {focusBox} {roomy}>
+<Dialog {title} {aside} {onClose} {focusBox} {roomy}>
 	<form class:with-leading={leading} onsubmit={submit} novalidate>
 		{@render children()}
 		<div class="actions">

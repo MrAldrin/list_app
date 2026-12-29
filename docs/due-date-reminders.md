@@ -31,14 +31,24 @@ Views update every minute and when you come back to the page.
 
 Each list on the room page shows its own count, such as "2 due, 1 overdue".
 
+## Choosing a date and time
+
+In the item editor, **Date** opens the phone's own date picker. After you choose a
+date, the button shows it, and **+ Time** appears. That opens the phone's own time
+picker. The **×** removes the time first, and then the date.
+
+The app always shows dates as `2027-01-02` and times on the 24-hour clock. The
+pickers follow the phone's settings, so a phone with a 12-hour clock shows AM and
+PM while you choose.
+
 ## Due times
 
-An item with a time also has a time zone, such as `Europe/Oslo`. Times use the
-24-hour clock. Clearing the date clears both.
+An item with a time also has a time zone, such as `Europe/Oslo`. It shows
+below the date. Tap it to change the zone. Clearing the date clears both.
 
 The server turns the date, time and zone into one exact moment. Until it has
-confirmed that, the dialog says **The time will be confirmed when saved**, and
-the item is grouped by its date only.
+confirmed that, the dialog says **The time will be confirmed when saved** under
+the time zone, and the item is grouped by its date only.
 
 ## Personal reminder settings
 
@@ -52,5 +62,6 @@ These settings are hidden until phone notifications are ready.
 - Rules: `frontend/src/lib/list/due-reminders.ts`.
 - Clock: `frontend/src/lib/list/due-clock.svelte.ts`.
 - Bell: `frontend/src/lib/list/DueCenter.svelte`.
+- Date and time buttons: `frontend/src/lib/list/DuePicker.svelte`.
 - Opening an item: `frontend/src/lib/list/reveal.ts`.
 - Browser tests: `frontend/browser-tests/due-center.spec.ts`.

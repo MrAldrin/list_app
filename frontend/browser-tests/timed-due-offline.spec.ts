@@ -18,9 +18,9 @@ async function openItem(page: Page) {
 }
 
 async function setDue(dialog: Locator, day: string, time: string, zone: string) {
-	await dialog.getByLabel('Date').fill(day);
+	await dialog.getByLabel('Date', { exact: true }).fill(day);
 	await dialog.getByLabel('Due time (optional)').fill(time);
-	await dialog.getByText('Change time zone', { exact: true }).click();
+	await dialog.getByText(/^Time zone: /).click();
 	await dialog.getByLabel(/Time zone/).fill(zone);
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toHaveCount(0);
@@ -40,6 +40,7 @@ test(
 		await viewOffline(phone, url);
 		await setDue(await openItem(phone), '2026-10-19', '10:30', 'Europe/Paris');
 		let dialog = await openItem(phone);
+		await dialog.getByText(/^Time zone: /).click();
 		await expect(dialog.getByText(/The time will be confirmed when saved/)).toBeVisible();
 		await expect(dialog.getByText(/Saved time \(UTC\):/)).toHaveCount(0);
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -79,6 +80,7 @@ test(
 			timeout: 20000
 		});
 		dialog = await openItem(phone);
+		await dialog.getByText(/^Time zone: /).click();
 		await expect(dialog.getByText(/Saved time \(UTC\):/)).toBeVisible(SLOW);
 	}
 );
@@ -101,6 +103,7 @@ test(
 		let dialog = await openItem(phone);
 		await expect(dialog.getByLabel('Due time (optional)')).toHaveValue('09:00');
 		await expect(dialog.getByLabel(/Time zone/)).toHaveValue('Europe/Oslo');
+		await dialog.getByText(/^Time zone: /).click();
 		await expect(dialog.getByText(/The time will be confirmed when saved/)).toBeVisible();
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await goOnline(phone);
@@ -121,6 +124,7 @@ test(
 		).toEqual([['2026-10-18', '09:00', 'Europe/Oslo']]);
 		expect(server.query("SELECT due_at FROM items WHERE name='milk'")[0][0]).toBeTruthy();
 		dialog = await openItem(phone);
+		await dialog.getByText(/^Time zone: /).click();
 		await expect(dialog.getByText(/Saved time \(UTC\):/)).toBeVisible(SLOW);
 	}
 );
@@ -144,9 +148,9 @@ test(
 				await viewOffline(phone, url);
 			}
 			const dialog = await openItem(phone);
-			await dialog.getByLabel('Date').fill('2026-10-18');
+			await dialog.getByLabel('Date', { exact: true }).fill('2026-10-18');
 			await dialog.getByLabel('Due time (optional)').fill('09:00');
-			await dialog.getByText('Change time zone', { exact: true }).click();
+			await dialog.getByText(/^Time zone: /).click();
 			await dialog.getByLabel(/Time zone/).fill(spelling);
 			await expect(dialog.getByText(`Time zone saved as: ${canonical}`)).toBeVisible();
 			await dialog.getByRole('button', { name: 'Save' }).click();
@@ -219,6 +223,7 @@ test(
 		});
 		const dialog = await openItem(phone);
 		await expect(dialog.getByLabel(/Time zone/)).toHaveValue('US/Eastern');
+		await dialog.getByText(/^Time zone: /).click();
 		await expect(dialog.getByText(/Saved time \(UTC\):/)).toBeVisible();
 		const original = server.query(
 			"SELECT due_timezone, due_at, due_cycle FROM items WHERE name='milk'"

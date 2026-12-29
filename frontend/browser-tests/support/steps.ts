@@ -76,7 +76,7 @@ export async function setDate(page: Page, name: string, day: string): Promise<vo
 	await dismissToasts(page);
 	await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByLabel('Date').fill(day);
+	await dialog.getByLabel('Date', { exact: true }).fill(day);
 	const saved = page.waitForResponse(savedOp);
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await saved;

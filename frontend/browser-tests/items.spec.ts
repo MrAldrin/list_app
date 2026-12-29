@@ -31,11 +31,18 @@ test('edit item gives name and notes room on a phone', async ({ server, openSess
 	const name = dialog.getByRole('textbox', { name: 'Item Name' });
 	const notes = dialog.getByRole('textbox', { name: 'Description / Notes' });
 	await expect(name).toHaveValue(longName);
-	await expect(name).toHaveAttribute('rows', '2');
 	expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 	expect(await name.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
 	expect((await boxOf(dialog)).x).toBeLessThanOrEqual(8);
-	expect(await notes.evaluate((el) => el.clientHeight >= 200)).toBe(true);
+	// The notes start small and grow with their text, up to a limit.
+	const height = () => notes.evaluate((el) => el.clientHeight);
+	const small = await height();
+	expect(small).toBeLessThan(130);
+	await notes.fill('line\n'.repeat(5));
+	await expect.poll(height).toBeGreaterThan(small);
+	await notes.fill('line\n'.repeat(60));
+	expect(await height()).toBeLessThanOrEqual(240);
+	await notes.fill('');
 	await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
 
 	// Notes still accept line breaks; Enter in the name still saves the form.

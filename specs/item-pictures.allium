@@ -1,7 +1,7 @@
 -- allium: 3
 -- Pictures on items, and pictures of the links in an item's notes.
 -- Sources: frontend/src/lib/server/pictures.ts, link-image.ts and
--- public-address.ts, frontend/src/lib/list/ItemPictures.svelte.
+-- public-address.ts, frontend/src/lib/list/ItemPictures.svelte and AddPicture.svelte.
 -- See docs/item-pictures.md. Approved by the owner in lr-scf and lr-d23.
 
 use "./room-access.allium" as access
@@ -71,11 +71,11 @@ surface ItemPictures {
         -- deleted, the pictures are removed for good.
 
     @guarantee LinkPictures
-        -- The saved notes' links (at most 10) are shown below the notes and
-        -- open the site. The server finds one picture per link: the link
+        -- The saved notes' links (at most 10) are shown below the text of
+        -- the notes, before the item's pictures, and open the site. The server finds one picture per link: the link
         -- itself, or the picture that its page names for sharing. It keeps a
         -- small copy, so phones do not contact the site. A link without a
-        -- picture stays a plain link and is tried again after a day.
+        -- picture shows only the site's name and is tried again after a day.
         -- Link pictures do not count toward max_pictures.
 
     @guarantee SafeFetch

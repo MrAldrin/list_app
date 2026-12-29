@@ -2,8 +2,8 @@
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { waitFor } from '#lib/data/test-helpers.ts';
-import { button, click } from '#lib/test-support/dom.ts';
 import { toasts } from '#lib/ui/toasts.svelte.ts';
+import AddPicture from './AddPicture.svelte';
 import ItemPictures from './ItemPictures.svelte';
 import { fitInside } from './shrink-picture.ts';
 
@@ -16,20 +16,18 @@ vi.mock('./shrink-picture.ts', async (original) => ({
 const picture = (n: number) => ({ uid: `p${n}`, src: `/pictures/p${n}` });
 let cleanup: () => Promise<void>;
 let target: HTMLElement;
-type Props = ComponentProps<typeof ItemPictures>;
-function show(props: Partial<Props> = {}) {
-	const onAdd = vi.fn(async (): Promise<{ ok: true } | { ok: false; message: string }> => ({
-		ok: true
-	}));
-	const onView = vi.fn();
-	const component = mount(ItemPictures, {
+type Add = ComponentProps<typeof AddPicture>['onAdd'];
+function showButton(props: Partial<ComponentProps<typeof AddPicture>> = {}) {
+	const onAdd = vi.fn<Add>(async () => ({ ok: true }));
+	const component = mount(AddPicture, {
 		target,
-		props: { pictures: [], links: [], online: true, onAdd, onView, ...props }
+		props: { count: 0, online: true, hintId: 'hint', onAdd, ...props }
 	});
 	flushSync();
 	cleanup = () => unmount(component);
-	return { onAdd: (props.onAdd as typeof onAdd) ?? onAdd, onView };
+	return onAdd;
 }
+const addButton = () => target.querySelector<HTMLButtonElement>('button[aria-label$=" picture"]');
 function choose(...names: string[]) {
 	const input = target.querySelector<HTMLInputElement>('input[type=file]')!;
 	const files = names.map((name) => new File([name], name));
@@ -49,13 +47,14 @@ afterEach(async () => {
 });
 
 it('adds the chosen pictures one after the other, and only as many as fit', async () => {
-	const { onAdd } = show({ pictures: [picture(1), picture(2)] });
+	const onAdd = showButton({ count: 2 });
 	choose();
 	expect(onAdd).not.toHaveBeenCalled();
 	choose('a', 'b', 'c');
-	expect(button(target, 'Adding…').disabled).toBe(true);
+	expect(addButton()?.getAttribute('aria-label')).toBe('Adding picture');
+	expect(addButton()?.disabled).toBe(true);
 	choose('ignored while busy');
-	await waitFor(() => expect(button(target, 'Add picture').disabled).toBe(false));
+	await waitFor(() => expect(addButton()?.disabled).toBe(false));
 	expect(onAdd).toHaveBeenCalledTimes(2);
 	expect(toasts.items.map(({ message }) => message)).toEqual([
 		'An item can have at most 4 pictures.'
@@ -64,7 +63,7 @@ it('adds the chosen pictures one after the other, and only as many as fit', asyn
 
 it('stops at the first refusal and shows why', async () => {
 	const onAdd = vi.fn(async () => ({ ok: false as const, message: 'No more room' }));
-	show({ onAdd });
+	showButton({ onAdd });
 	choose('a', 'b');
 	await waitFor(() => expect(toasts.items[0]?.message).toBe('No more room'));
 	expect(onAdd).toHaveBeenCalledTimes(1);
@@ -73,35 +72,47 @@ it('stops at the first refusal and shows why', async () => {
 	await waitFor(() => expect(toasts.items[1]?.message).toBe('Cannot open'));
 });
 
-it('shows pictures and links offline, but adds only with a connection', () => {
-	const { onView } = show({
-		online: false,
-		pictures: [picture(1)],
-		links: [
-			{ href: 'https://www.shop.test/a', src: '/link-picture' },
-			{ href: 'https://unsent.test/', src: null }
-		]
+it('shows the links first and then the pictures, and a link without a picture by name', async () => {
+	const onView = vi.fn();
+	const component = mount(ItemPictures, {
+		target,
+		props: {
+			pictures: [picture(1)],
+			links: [
+				{ href: 'https://www.shop.test/a', src: '/link-picture' },
+				{ href: 'https://unsent.test/', src: null }
+			],
+			onView
+		}
 	});
-	expect(button(target, 'Add picture').disabled).toBe(true);
-	expect(target.textContent).toContain('Needs a connection');
-	target.querySelector<HTMLButtonElement>('.pictures button')!.click();
+	cleanup = () => unmount(component);
+	flushSync();
+	expect([...target.querySelectorAll('ul')].map((list) => list.getAttribute('aria-label'))).toEqual(
+		['Links in notes', 'Pictures']
+	);
+	target.querySelector('button')!.click();
 	expect(onView).toHaveBeenCalledWith(picture(1));
-	const link = target.querySelector('a')!;
+	const [link, unsent] = target.querySelectorAll('a');
 	expect([link.textContent?.trim(), link.href]).toEqual(['shop.test', 'https://www.shop.test/a']);
 	link.querySelector('img')!.dispatchEvent(new Event('error'));
 	flushSync();
 	expect(link.querySelector('img')).toBeNull();
-	expect(target.querySelectorAll('a')[1].innerHTML).not.toContain('img');
+	expect(link.textContent?.trim()).toBe('shop.test');
+	expect(unsent.querySelector('img')).toBeNull();
 });
 
-it('hides the button when the item is full, and opens the file chooser otherwise', async () => {
-	show({ pictures: [1, 2, 3, 4].map(picture) });
-	expect(target.textContent).not.toContain('Add picture');
-	await cleanup();
-	show();
+it('opens the file chooser, waits for a connection, and goes away when the item is full', async () => {
+	showButton();
 	const opened = vi.spyOn(target.querySelector<HTMLInputElement>('input')!, 'click');
-	click(target, 'Add picture');
+	addButton()!.click();
 	expect(opened).toHaveBeenCalled();
+	await cleanup();
+	showButton({ online: false });
+	expect(addButton()?.disabled).toBe(true);
+	expect(addButton()?.getAttribute('aria-describedby')).toBe('hint');
+	await cleanup();
+	showButton({ count: 4 });
+	expect(addButton()).toBeNull();
 });
 
 it.each([

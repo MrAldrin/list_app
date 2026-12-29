@@ -268,7 +268,7 @@ test.skip(
 		const item = page.getByRole('dialog', { name: 'Edit Item' });
 		await item.getByLabel('Date', { exact: true }).fill(days(10));
 		await item.getByLabel('Due time (optional)').fill('09:00');
-		await item.getByText('Change time zone', { exact: true }).click();
+		await item.getByText(/^Time zone: /).click();
 		await item.getByLabel('Time zone', { exact: false }).fill('UTC');
 		await item.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(item).toBeHidden();

@@ -1083,12 +1083,12 @@ it('dialog count refreshes on check and uncheck and stays off rows', async () =>
 			open();
 			expect(target.querySelector('dialog')?.textContent).toContain(count);
 			expect(target.querySelector('dialog')?.textContent).toMatch(
-				/Last added \d{4}-\d{2}-\d{2} \d{2}:\d{2}/
+				/Added .*, (last )?\d{4}-\d{2}-\d{2}/
 			);
 			click(target.querySelector('dialog')!, 'Cancel');
 			expect(target.querySelector('dialog')).toBeNull();
 			expect(target.querySelector('ul.items')?.textContent).not.toMatch(
-				/Added once|Added \d+ times|Last added/
+				/Added once|Added \d+ times/
 			);
 		}
 		expect(fixture.api.sendOp.mock.calls.map(([, op]) => op)).toEqual([

@@ -13,6 +13,7 @@
 
 	let {
 		title,
+		aside,
 		onClose,
 		focusBox = false,
 		roomy = false,
@@ -20,6 +21,8 @@
 		children
 	}: {
 		title: string;
+		/** A short muted remark beside the title. */
+		aside?: string;
 		onClose: () => void;
 		/** Focus the dialog, not its first field, so a phone keyboard stays closed. */
 		focusBox?: boolean;
@@ -94,7 +97,10 @@
 	onclose={onClose}
 	onclick={closeOnBackdrop}
 >
-	<h2 id={titleId}>{title}</h2>
+	<header>
+		<h2 id={titleId}>{title}</h2>
+		{#if aside}<p>{aside}</p>{/if}
+	</header>
 	<!-- The dialog's content, passed in by the parent between the tags. -->
 	{@render children()}
 	{#if toastId !== undefined}
@@ -143,9 +149,25 @@
 		background: rgb(0 0 0 / 0.45);
 	}
 
-	h2 {
-		font-size: 1.15rem;
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0 0.75rem;
 		margin-bottom: 0.75rem;
+	}
+
+	header p {
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 0.875rem;
+	}
+
+	h2 {
+		min-width: 0;
+		margin: 0;
+		font-size: 1.15rem;
 		/* Long list names wrap instead of widening the dialog. */
 		overflow-wrap: anywhere;
 	}

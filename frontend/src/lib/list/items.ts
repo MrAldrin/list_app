@@ -174,24 +174,18 @@ export function formatItemDate(date: string): string {
 	return DAY_FORMAT.format(when);
 }
 
-/** The dialog's line on how often an item was added: "Added once", "Added 5 times". */
-export function addedLabel(count: number): string {
-	return count === 1 ? 'Added once' : `Added ${count} times`;
-}
-
 /**
- * The dialog's line on when an item was last added, in the browser's local
- * time: "Last added 2026-10-18 14:08". Null when there is no time (items from
- * before the counter) or it is not a valid time.
+ * The remark beside the dialog's title: "Added 14 times, last 2026-12-12", with
+ * the day in the browser's local time. Only the count when there is no time
+ * (items from before the counter) or it is not a valid time.
  */
-export function lastAddedLabel(addedAt: string | null): string | null {
-	if (addedAt === null) return null;
-	const when = new Date(addedAt);
-	if (Number.isNaN(when.getTime())) return null;
+export function addedLabel(count: number, addedAt: string | null): string {
+	const added = count === 1 ? 'Added once' : `Added ${count} times`;
+	const when = new Date(addedAt ?? NaN);
+	if (Number.isNaN(when.getTime())) return added;
 	const pad = (part: number) => String(part).padStart(2, '0');
 	const day = [when.getFullYear(), pad(when.getMonth() + 1), pad(when.getDate())].join('-');
-	const time = `${pad(when.getHours())}:${pad(when.getMinutes())}`;
-	return `Last added ${day} ${time}`;
+	return `${added}, ${count === 1 ? '' : 'last '}${day}`;
 }
 
 const SORT_KEY = 'list-app:sort:';

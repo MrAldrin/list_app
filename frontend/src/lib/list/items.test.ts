@@ -6,7 +6,6 @@ import {
 	formatItemDate,
 	itemSuggestions,
 	usualItemSuggestions,
-	lastAddedLabel,
 	loadItemSort,
 	loadShowQuantities,
 	quantityBadge,
@@ -227,32 +226,15 @@ describe('formatItemDate', () => {
 });
 
 describe('addedLabel', () => {
-	it('says once for 1 and the count otherwise', () => {
-		expect(addedLabel(1)).toBe('Added once');
-		expect(addedLabel(2)).toBe('Added 2 times');
-		expect(addedLabel(5)).toBe('Added 5 times');
-	});
-});
-
-describe('lastAddedLabel', () => {
-	// The expected text is built from local time, so the test passes in any time zone.
-	it('shows the local date and 24-hour time of the last add', () => {
-		const at = new Date(2026, 9, 18, 14, 8, 30);
-		expect(lastAddedLabel(at.toISOString())).toBe('Last added 2026-10-18 14:08');
+	it('says how often, and the local day of the last add in numbers', () => {
+		// Built from local time, so the test passes in any time zone.
+		const at = new Date(2026, 0, 5, 23, 59).toISOString();
+		expect(addedLabel(1, at)).toBe('Added once, 2026-01-05');
+		expect(addedLabel(14, at)).toBe('Added 14 times, last 2026-01-05');
 	});
 
-	it('pads single-digit months, days, hours and minutes', () => {
-		const at = new Date(2026, 0, 5, 9, 4, 0);
-		expect(lastAddedLabel(at.toISOString())).toBe('Last added 2026-01-05 09:04');
-	});
-
-	it('shows midnight as 00:00', () => {
-		const at = new Date(2026, 9, 18, 0, 0, 0);
-		expect(lastAddedLabel(at.toISOString())).toBe('Last added 2026-10-18 00:00');
-	});
-
-	it('shows nothing for an item with no time, or a time that is not one', () => {
-		expect(lastAddedLabel(null)).toBeNull();
-		expect(lastAddedLabel('yesterday')).toBeNull();
+	it('leaves out a day that is not known', () => {
+		expect(addedLabel(1, null)).toBe('Added once');
+		expect(addedLabel(2, 'yesterday')).toBe('Added 2 times');
 	});
 });

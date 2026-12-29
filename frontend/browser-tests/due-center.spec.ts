@@ -145,7 +145,7 @@ test('saved panel says saved and offline date edits count', async ({ server, ope
 	// A date set while offline is saved on this device and counts at once.
 	await page.getByRole('button', { name: /^bread/ }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByLabel('Date').fill(days(0));
+	await dialog.getByLabel('Date', { exact: true }).fill(days(0));
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(bell).toHaveAccessibleName('Due items: 2 due, 0 overdue');
@@ -234,12 +234,11 @@ test(
 		await seeded(page, server, { Groceries: ['milk'] });
 		await page.getByRole('button', { name: /^milk/ }).click();
 		const dialog = page.getByRole('dialog', { name: 'Edit Item' });
-		await dialog.getByLabel('Date').fill('2026-10-18');
-		await expect(dialog.getByLabel('Due time (optional)')).toHaveAttribute('inputmode', 'text');
+		await dialog.getByLabel('Date', { exact: true }).fill('2026-10-18');
 		await dialog.getByLabel('Due time (optional)').fill('09:00');
 		await expect(dialog.getByText('Time zone: Europe/Oslo', { exact: true })).toBeVisible();
 		await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
-		await dialog.getByText('Change time zone', { exact: true }).click();
+		await dialog.getByText(/^Time zone: /).click();
 		await dialog.getByLabel(/Time zone/).fill('Europe/Oslo');
 		await expect(dialog.getByText('The time will be confirmed when saved.')).toBeVisible();
 		const savedPromise = page.waitForResponse(savedOp);
@@ -247,6 +246,7 @@ test(
 		await savedPromise;
 		await expect(dialog).toBeHidden();
 		await page.getByRole('button', { name: /^milk/ }).click();
+		await dialog.getByText(/^Time zone: /).click();
 		await expect(dialog.getByText(/Saved time \(UTC\):/)).toBeVisible();
 		await expect(dialog.getByLabel('Due time (optional)')).toHaveValue('09:00');
 		await expect(dialog.getByLabel(/Time zone/)).toHaveValue('Europe/Oslo');
@@ -264,9 +264,9 @@ test(
 			}
 			await page.getByRole('button', { name: 'milk', exact: true }).click();
 			const dialog = page.getByRole('dialog', { name: 'Edit Item' });
-			await dialog.getByLabel('Date').fill('2026-10-18');
+			await dialog.getByLabel('Date', { exact: true }).fill('2026-10-18');
 			await dialog.getByLabel('Due time (optional)').fill('09:00');
-			await dialog.getByText('Change time zone', { exact: true }).click();
+			await dialog.getByText(/^Time zone: /).click();
 			const zone = dialog.getByLabel(/Time zone/);
 			for (const invalid of ['', 'Not/AZone', 'a'.repeat(65)]) {
 				await zone.fill(invalid);
