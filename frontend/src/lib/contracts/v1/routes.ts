@@ -33,6 +33,12 @@ const TokenPath = Schema.Struct({ token: Schema.String });
 const ShareLinkPath = Schema.Struct({ ...RoomPath.fields, list_uid: RequestUid });
 // Policy paths also accept an old numeric target ID.
 const PolicyPath = Schema.Struct({ ...RoomPath.fields, target_id: Schema.String });
+const PicturePath = Schema.Struct({ ...RoomPath.fields, uid: RequestUid });
+const SharePicturePath = Schema.Struct({ ...TokenPath.fields, uid: RequestUid });
+// `uid` is an item. `url` must be a link in its description.
+const LinkQuery = Schema.Struct({ url: Schema.String });
+// Not JSON: a picture body is the bytes of a JPEG file.
+const Jpeg = Schema.Uint8ArrayFromSelf;
 const SqliteIntegerText = Schema.String.pipe(
 	Schema.pattern(/^[0-9]+(?![\s\S])/),
 	Schema.filter((text) => BigInt(text) <= 9_223_372_036_854_775_807n)
@@ -90,6 +96,45 @@ export const API_V1 = {
 		body: EmptyJson,
 		status: 200,
 		response: ShareLink
+	},
+	'GET /rooms/{slug}/pictures/{uid}': { params: PicturePath, status: 200, response: Jpeg },
+	'PUT /rooms/{slug}/pictures/{uid}': {
+		params: PicturePath,
+		query: Schema.Struct({ item: RequestUid }),
+		body: Jpeg,
+		status: 204,
+		response: Schema.Undefined
+	},
+	'DELETE /rooms/{slug}/pictures/{uid}': {
+		params: PicturePath,
+		status: 204,
+		response: Schema.Undefined
+	},
+	// 204 without a body when the link has no picture.
+	'GET /rooms/{slug}/items/{uid}/link-picture': {
+		params: PicturePath,
+		query: LinkQuery,
+		status: 200,
+		response: Jpeg
+	},
+	'GET /share/{token}/pictures/{uid}': { params: SharePicturePath, status: 200, response: Jpeg },
+	'PUT /share/{token}/pictures/{uid}': {
+		params: SharePicturePath,
+		query: Schema.Struct({ item: RequestUid }),
+		body: Jpeg,
+		status: 204,
+		response: Schema.Undefined
+	},
+	'DELETE /share/{token}/pictures/{uid}': {
+		params: SharePicturePath,
+		status: 204,
+		response: Schema.Undefined
+	},
+	'GET /share/{token}/items/{uid}/link-picture': {
+		params: SharePicturePath,
+		query: LinkQuery,
+		status: 200,
+		response: Jpeg
 	},
 	'GET /share/{token}/changes': {
 		params: TokenPath,

@@ -49,6 +49,7 @@ export function makeItem(listUid: string, overrides: Partial<Item> = {}): Item {
 		tags: [],
 		add_count: 1,
 		added_at: null,
+		pictures: [],
 		changed_seq: 1,
 		...overrides
 	};
@@ -228,6 +229,15 @@ export function fakeHost() {
 	} satisfies QueueHost;
 }
 
+/** The picture calls of a share link's client, for tests that make their own. */
+export const sharePictures = {
+	sharePictureUrl: (token: string, picture: string) => `/api/v1/share/${token}/pictures/${picture}`,
+	shareLinkPictureUrl: (token: string, item: string, link: string) =>
+		`/api/v1/share/${token}/items/${item}/link-picture?url=${encodeURIComponent(link)}`,
+	addPicture: async () => undefined,
+	deletePicture: async () => undefined
+};
+
 /**
  * A scripted room API. Tests override only the methods they answer; the rest
  * return harmless defaults. Mock methods stay typed, so tests can call
@@ -251,6 +261,11 @@ export function fakeRoomApi<T extends Partial<RoomApi>>(overrides: T = {} as T) 
 		deleteRoom: vi.fn(async () => undefined),
 		shareLink: vi.fn(async () => ({ token: 'share-token' })),
 		resetShareLink: vi.fn(async () => ({ token: 'new-token' })),
+		pictureUrl: (slug: string, picture: string) => `/api/v1/rooms/${slug}/pictures/${picture}`,
+		linkPictureUrl: (slug: string, item: string, link: string) =>
+			`/api/v1/rooms/${slug}/items/${item}/link-picture?url=${encodeURIComponent(link)}`,
+		addPicture: vi.fn(async () => undefined),
+		deletePicture: vi.fn(async () => undefined),
 		eventsUrl: (slug: string) => `/api/v1/rooms/${slug}/events`
 	} satisfies RoomApi;
 	return { ...defaults, ...overrides };

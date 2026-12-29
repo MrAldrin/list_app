@@ -1,3 +1,4 @@
+import { MAX_ITEM_PICTURES } from '#lib/picture-limits.ts';
 import { Schema } from 'effect';
 import { REJECTION_CODES } from './codes';
 import { ClockTime, Day, RequestUid, Seq, Uid } from './common';
@@ -128,7 +129,11 @@ export const ItemRestoreOp = Schema.Struct({
 	completed_at: Schema.NullOr(Schema.String),
 	...dueFields,
 	add_count: optionalSetting(AddCount),
-	added_at: Schema.optional(Schema.NullOr(Schema.String))
+	added_at: Schema.optional(Schema.NullOr(Schema.String)),
+	// The deleted item's pictures, to attach again.
+	pictures: Schema.optional(
+		Schema.mutable(Schema.Array(RequestUid)).pipe(Schema.maxItems(MAX_ITEM_PICTURES))
+	)
 });
 
 const ShareOp = Schema.Union(

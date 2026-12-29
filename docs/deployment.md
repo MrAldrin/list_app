@@ -1,7 +1,7 @@
 # Deployment and recovery
 
-Production is one Bun process on Railway, with one SQLite database on a volume
-(storage that survives deployments).
+Production is one Bun process on Railway, with one SQLite database and a folder
+of [pictures](item-pictures.md) on a volume (storage that survives deployments).
 
 **Pushing `main` to GitHub deploys to production.** Always push with the
 [deploy script](#backup-before-deploying), which makes a backup first.
@@ -42,7 +42,9 @@ It stops before the push if any step fails:
 2. Runs format, lint, type and Vitest coverage checks. It does not run the smoke
    tests.
 3. Wakes the app, copies the database here over `railway ssh`, and checks the copy.
-   Backups are in `~/.local/share/list_app/backups/`.
+   Backups are in `~/.local/share/list_app/backups/`. It also downloads new
+   pictures to `pictures/` there. All backups share that folder, and the script never
+   deletes from it.
 4. Offers to delete all but the two newest backups.
 5. Shows what will go live, and pushes after you type `y`.
 6. Starts a background job that publishes the
@@ -63,7 +65,7 @@ A copy that fails its checks is kept as `*.db.unverified`.
 Use the script with `--backup-only`. It includes changes that SQLite has not yet
 written to the main file. Never copy a live database file directly.
 
-Backups hold private lists and password hashes. Keep the folder private, and keep
+Backups hold private lists, pictures and password hashes. Keep the folder private, and keep
 a copy outside the Railway volume. There are no scheduled backups
 ([options](../plans/backup-options.md)).
 
@@ -126,7 +128,7 @@ To change the schema, append one SQL text to `migrations` in
 
 ```ts
 const migrations: readonly string[] = [
-	// 19: item categories
+	// 20: item categories
 	`ALTER TABLE items ADD COLUMN category TEXT`
 ];
 ```
@@ -167,7 +169,9 @@ podman run --rm -p 127.0.0.1:18080:8080 \
 3. Move the current database and its `-wal`, `-shm` and `-journal` files together
    to a private folder. Never mix them with the restored file.
 4. Copy the backup to `DB_PATH`. Only the app may read and write it.
-5. Start the app. Check the log, the database and the "After" list above. Keep the
+5. If the picture files are lost too, copy the backup's `pictures/` files to
+   `/data/list-pictures/items/`. The app removes the ones it does not need.
+6. Start the app. Check the log, the database and the "After" list above. Keep the
    old files until everything works.
 
 **Rolling back code does not undo a database change.** Restore a matching backup

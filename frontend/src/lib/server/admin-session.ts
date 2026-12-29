@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'no
 import { Effect, Redacted } from 'effect';
 import { apiError, runApi } from './api';
 import { RoomSignInLimiter } from './room-sign-in-limiter';
-import { ServerConfig } from './runtime';
+import { ServerConfig } from './server-config';
 
 const SESSION_SECONDS = 30 * 60;
 const TOKEN_DOMAIN = 'listapp-admin-session\0';

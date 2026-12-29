@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { publishDocs } from './publish-docs';
 
 const snapshot = fileURLToPath(new URL('./backup-snapshot.js', import.meta.url));
+const pictureReader = fileURLToPath(new URL('./backup-pictures.js', import.meta.url));
 const app = 'https://listapp-production-d627.up.railway.app/';
 const checks: [string, string[]][] = [
 	['Frontend lint', ['bun', 'run', '--cwd', 'frontend', 'lint']],
@@ -49,8 +50,8 @@ export function volume(output: string) {
 	return { project, id: active[0].id };
 }
 
-export function remoteCommand(source = '/data/list.db') {
-	const code = readFileSync(snapshot, 'utf8');
+function remoteScript(file: string, source: string, variables = '') {
+	const code = readFileSync(file, 'utf8');
 	const path = source.replaceAll("'", "'\\''");
 	return [
 		'railway',
@@ -58,8 +59,11 @@ export function remoteCommand(source = '/data/list.db') {
 		'--',
 		'sh',
 		'-c',
-		`DB_SOURCE='${path}' bun --no-env-file - <<'BUN'\n${code}\nBUN`
+		`DB_SOURCE='${path}' ${variables}bun --no-env-file - <<'BUN'\n${code}\nBUN`
 	];
+}
+export function remoteCommand(source = '/data/list.db') {
+	return remoteScript(snapshot, source);
 }
 
 class Sleeping extends Error {}
@@ -84,6 +88,60 @@ export function parseBackup(output: string) {
 	return { sha256, size, data };
 }
 
+type Picture = { uid: string; size: number; sha256: string };
+// One answer must stay well below the 128 MB that runCommand accepts.
+const BATCH_BYTES = 20_000_000;
+// The names are part of the remote command, which has a length limit.
+const BATCH_PICTURES = 200;
+
+export function picturesCommand(pictures: Picture[], source = '/data/list.db') {
+	for (const { uid } of pictures)
+		if (!/^[\da-f-]{36}$/.test(uid)) throw Error('Invalid picture name in the backup');
+	return remoteScript(
+		pictureReader,
+		source,
+		`PICTURES='${pictures.map(({ uid }) => uid).join(' ')}' `
+	);
+}
+
+/**
+ * Downloads the picture files that this computer does not have yet. A picture
+ * file never changes, so all backups share one folder.
+ */
+export function savePictures(dir: string, pictures: Picture[], run: Runner, source?: string) {
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	const wanted = pictures.filter(({ uid }) => !existsSync(join(dir, `${uid}.jpg`)));
+	const absent: string[] = [];
+	while (wanted.length) {
+		const batch: Picture[] = [];
+		let bytes = 0;
+		while (
+			wanted.length &&
+			batch.length < BATCH_PICTURES &&
+			(!batch.length || bytes + wanted[0].size <= BATCH_BYTES)
+		) {
+			bytes += wanted[0].size;
+			batch.push(wanted.shift()!);
+		}
+		const lines = run(picturesCommand(batch, source)).replaceAll('\r', '').split('\n');
+		if (!lines.includes('PICTURES_END')) throw Error('Remote pictures are missing or incomplete');
+		for (const { uid, sha256 } of batch) {
+			const prefix = `PICTURE ${uid} `;
+			const line = lines.find((text) => text.startsWith(prefix));
+			if (!line) throw Error(`Remote gave no answer for picture ${uid}`);
+			const data = Buffer.from(line.slice(prefix.length), 'base64');
+			if (!data.length) {
+				absent.push(uid);
+				continue;
+			}
+			if (createHash('sha256').update(data).digest('hex') !== sha256)
+				throw Error(`Checksum mismatch in picture ${uid}`);
+			writeFileSync(join(dir, `${uid}.jpg`), data, { mode: 0o600, flag: 'wx' });
+		}
+	}
+	return absent;
+}
+
 function download(run: Runner, wait: (seconds: number) => void) {
 	for (let attempt = 1; ; attempt++) {
 		try {
@@ -96,7 +154,8 @@ function download(run: Runner, wait: (seconds: number) => void) {
 	}
 }
 
-export function saveCopy(path: string, backup: ReturnType<typeof parseBackup>) {
+/** Saves and checks the copy. Returns the pictures that belong to it. */
+export function saveCopy(path: string, backup: ReturnType<typeof parseBackup>): Picture[] {
 	writeFileSync(path, backup.data, { mode: 0o600, flag: 'wx' });
 	try {
 		const data = readFileSync(path);
@@ -108,6 +167,7 @@ export function saveCopy(path: string, backup: ReturnType<typeof parseBackup>) {
 			encoding: 'utf8'
 		});
 		if (check.status !== 0) throw Error(`Local check failed: ${check.error ?? check.stderr}`);
+		return JSON.parse(check.stdout);
 	} catch (error) {
 		renameSync(path, path + '.unverified');
 		throw error;
@@ -224,8 +284,14 @@ export function deploy(
 		throw Error(`Could not wake the app: ${error}`, { cause: error });
 	}
 	const backup = download(run, wait);
-	saveCopy(path, backup);
+	const pictures = saveCopy(path, backup);
 	console.log(`Backup verified: ${path} (${backup.size} bytes)`);
+	if (pictures.length) {
+		const absent = savePictures(join(dir, 'pictures'), pictures, run);
+		console.log(`Pictures verified: ${pictures.length - absent.length} of ${pictures.length}`);
+		// A picture deleted during the backup is normal; many are not.
+		if (absent.length) console.warn('WARNING: no file for these pictures:', ...absent);
+	}
 	const old = olderBackups(dir);
 	if (old.length) {
 		console.log('Older backups beyond the newest two:', ...old);

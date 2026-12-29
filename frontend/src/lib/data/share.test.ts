@@ -10,7 +10,8 @@ import {
 	makeItem,
 	makeList,
 	settle,
-	type Deferred
+	type Deferred,
+	sharePictures
 } from './test-helpers';
 import { ApiError } from './types';
 import type { Feed, OpResponse, SentOp } from './types';
@@ -41,6 +42,7 @@ function fakeShareApi() {
 			ops.push({ op, answer });
 			return answer.promise;
 		}),
+		...sharePictures,
 		shareEventsUrl: (token: string) => `/api/v1/share/${token}/events`,
 		resetShareLink: vi.fn(async () => ({ token: 'new' }))
 	};
@@ -113,6 +115,7 @@ describe('ShareApi room members', () => {
 		const api = {
 			shareChanges: vi.fn(async () => makeFeed({ room, lists: [list] })),
 			sendShareOp: vi.fn(),
+			...sharePictures,
 			shareEventsUrl: () => '',
 			resetShareLink: reset
 		};

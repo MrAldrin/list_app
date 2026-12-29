@@ -21,7 +21,7 @@ import RoomListPage from '../../routes/room/[slug]/list/[list]/+page.svelte';
 import Toast from '#lib/ui/Toast.svelte';
 import { toasts } from '#lib/ui/toasts.svelte.ts';
 import { readyShare } from '#lib/test-support/share-fixture.ts';
-import { fakeRoomApi, ROOM } from '#lib/data/test-helpers.ts';
+import { fakeRoomApi, ROOM, sharePictures } from '#lib/data/test-helpers.ts';
 
 vi.mock('$app/state', async () => {
 	const { reactive } = await import('#lib/test-support/reactive.svelte.ts');
@@ -50,6 +50,7 @@ it.each([
 			api: new ShareApi({
 				shareChanges: read,
 				sendShareOp: vi.fn(),
+				...sharePictures,
 				shareEventsUrl: (value) => `/api/v1/share/${value}/events`,
 				resetShareLink: vi.fn()
 			}),
@@ -214,6 +215,7 @@ it.each(['item edit', 'tag'] as const)(
 				api: new ShareApi({
 					shareChanges: vi.fn(async () => feed),
 					sendShareOp: send,
+					...sharePictures,
 					shareEventsUrl: (value) => `/share/${value}/events`,
 					resetShareLink: vi.fn()
 				}),

@@ -32,6 +32,7 @@
 	import ListOptions from './ListOptions.svelte';
 	import ListTags from './ListTags.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { noteLinks } from '#lib/note-links.ts';
 	import { readReveal } from './reveal.ts';
 	import {
 		addFeedback,
@@ -383,6 +384,11 @@
 		}
 	}
 
+	async function deletePicture(uid: string) {
+		const result = await room.deletePicture(uid);
+		if (!result.ok) toasts.show(result.message, 'danger');
+	}
+
 	/** Deletes at once and offers "Undo" for a few seconds. */
 	function deleteItem(item: Item) {
 		editing = null;
@@ -527,13 +533,23 @@
 	{@const item = editing}
 	<!-- The text fields start from `item`; the tag chips follow the live item, as they save at once. -->
 	{@const live = room.store.item(item.uid) ?? item}
+	<!-- The server finds a picture only for a link in the note that it has. -->
+	{@const sentLinks = noteLinks(room.store.server.items.get(item.uid)?.description ?? '')}
 	<ItemDialog
 		{item}
 		reminderRoom={roomDue ? room : undefined}
 		itemTags={live.tags}
 		tags={list.tags}
 		tagSettings={list.tag_settings}
+		pictures={live.pictures.map((uid) => ({ uid, src: room.pictureUrl(uid) }))}
+		links={noteLinks(live.description).map((href) => ({
+			href,
+			src: sentLinks.includes(href) ? room.linkPictureUrl(live, href) : null
+		}))}
 		{canEdit}
+		{online}
+		onAddPicture={(picture) => room.addPicture(live, picture)}
+		onDeletePicture={deletePicture}
 		onSave={(changes) => saveItem(item, changes)}
 		onTag={(tag) => toggleTag(live, tag)}
 		onDelete={() => deleteItem(item)}

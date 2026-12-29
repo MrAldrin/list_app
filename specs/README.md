@@ -10,6 +10,8 @@ and `lr-5g6.18`.
 - [Items and op replay](item-operations.allium): A retry returns the original
   answer. Quantity changes add up. An edit cannot silently overwrite a newer
   change. Adding a checked item reopens it instead of making a copy.
+- [Pictures](item-pictures.allium): An item has up to four small pictures. Links in
+  notes show the picture of their page. The server fetches only public addresses.
 - [Sync and offline edits](sync-offline.allium): A live signal tells the page
   to fetch changes. Offline edits wait on the device until the app can send
   them in order. The app shows which edits it could not save.

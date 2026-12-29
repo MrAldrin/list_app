@@ -22,6 +22,7 @@ Part of the [JSON API](api.md). Data shapes and write operations.
     "due_time": "09:00", "due_timezone": "Europe/Oslo",
     "due_at": "2026-10-18T07:00:00.000Z",
     "tags": ["Lidl"], "add_count": 2, "added_at": "2026-10-18T08:30:00.000Z",
+    "pictures": ["e4b1…"],
     "changed_seq": 44
   }
 }
@@ -40,6 +41,7 @@ Part of the [JSON API](api.md). Data shapes and write operations.
   For a timed item `due_at` is the UTC instant the server computed from the
   date, time and zone; the client never computes it. See
   [due times](#due-times).
+- `pictures` has the `uid` of each [picture](#pictures), oldest first, at most 4.
 - `changed_seq` is the room `seq` of the row's last change.
 - The client sorts items itself (open first, then by name). It computes hidden
   items with the rules in [checked-item visibility](checked-item-visibility.md).
@@ -103,7 +105,7 @@ names keep the case sent by the user; duplicates are compared with a Unicode
 | `item.edit` | `list_uid`, `item_uid`, `name`, `description`, `quantity`?, `date`?, `due_time`?, `due_timezone`?, `base_seq` | Saves all fields together or none. `quantity` absent or `null` keeps it; below 1 saves 1. `date` absent keeps it; `null` clears it. `due_time` and `due_timezone` follow [due times](#due-times). The description is trimmed. Checked against `base_seq` ([conflicts](#conflicts)). |
 | `item.toggle_tag` | `list_uid`, `item_uid`, `tag`, `active`? | Toggles one tag on the stored item tags. With `active`, sets the tag on (`true`) or off (`false`); already in that state changes nothing, so the op is safe to send twice. In a `single` list, turning a tag on leaves it as the item's only tag. |
 | `item.delete` | `list_uid`, `item_uid` | Applied also when the item is already gone. |
-| `item.restore` | `list_uid`, `uid`?, `name`, `done`, `tags`, `description`, `quantity`, `completed_at`, `date`?, `due_time`?, `due_timezone`?, `add_count`?, `added_at`? | Undo of a delete, with the data the client kept. Creates a new item with a new `uid`: `{"item_uid", "changed_seq"}`. `completed_at` (a time or `null`) is kept only when `done`, and saved as UTC. `date` is kept as sent (absent is no date). `due_time` and `due_timezone` are kept as sent with the date, and `due_at` is recomputed by the server. A restore that sends no time or zone (an older page) is date-only: the server cannot recover the time of the deleted item. `add_count` and `added_at` are kept as sent (absent: 1 and no time); an undo is not an add. |
+| `item.restore` | `list_uid`, `uid`?, `name`, `done`, `tags`, `description`, `quantity`, `completed_at`, `date`?, `due_time`?, `due_timezone`?, `add_count`?, `added_at`?, `pictures`? | Undo of a delete, with the data the client kept. Creates a new item with a new `uid`: `{"item_uid", "changed_seq"}`. `completed_at` (a time or `null`) is kept only when `done`, and saved as UTC. `date` is kept as sent (absent is no date). `due_time` and `due_timezone` are kept as sent with the date, and `due_at` is recomputed by the server. A restore that sends no time or zone (an older page) is date-only: the server cannot recover the time of the deleted item. `add_count` and `added_at` are kept as sent (absent: 1 and no time); an undo is not an add. `pictures` (at most 4) gives back the deleted item's pictures, for 7 days and only in the same list; others are ignored. |
 
 `?` means optional. A client `uid` must be a UUID that was never used by any
 list or item, in any room, even a deleted one; if it was, the server answers
@@ -180,3 +182,21 @@ row.
 A list in another room counts as `list_unavailable`, like a deleted one. An
 item in another list counts as `item_not_found` (`item.delete`: applied, no
 change).
+
+## Pictures
+
+[Pictures](item-pictures.md) are JPEG files, not operations. The paths below work
+under `/api/v1/rooms/{slug}` and `/api/v1/share/{token}`.
+
+| Request | Effect |
+|---|---|
+| `GET …/pictures/{uid}` | The JPEG. |
+| `PUT …/pictures/{uid}?item={item uid}` | Adds the `image/jpeg` body to the item: 204. The client makes the `uid`. Sending it again adds nothing. |
+| `DELETE …/pictures/{uid}` | Deletes it for good: 204, also when it is already gone. |
+| `GET …/items/{uid}/link-picture?url={link}` | The picture of a link in the item's saved description, or 204 when there is none. |
+
+- The server makes its own smaller JPEG, so the bytes that come back differ.
+- Picture responses have `Cache-Control: private, no-cache` and an `ETag`. The
+  browser keeps a copy, but asks the server each time, so lost access stops it.
+- Adding or deleting changes the item's `changed_seq` and signals live updates. It
+  is not compared in [conflicts](#conflicts).

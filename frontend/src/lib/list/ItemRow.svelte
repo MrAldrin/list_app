@@ -1,6 +1,6 @@
 <!--
 	One item: a checkbox, the name (tap to edit), a note icon when it has a
-	description, the date ("18 Oct") when it has one, "×2" for a quantity of
+	description, a picture icon when it has pictures, the date ("18 Oct") when it has one, "×2" for a quantity of
 	2 or more, the quantity stepper (when "Show quantities" is on; it replaces
 	"×2"), a letter button per list tag (filled when the item has the tag; none
 	when "Show tags on items" is off; with "Only show tags the item has", just
@@ -81,6 +81,12 @@
 			<span class="note" title={item.description}>
 				<Icon name="description" />
 				<span class="visually-hidden">(has notes)</span>
+			</span>
+		{/if}
+		{#if item.pictures.length > 0}
+			<span class="note">
+				<Icon name="image" />
+				<span class="visually-hidden">(has pictures)</span>
 			</span>
 		{/if}
 		{#if badge || item.date}

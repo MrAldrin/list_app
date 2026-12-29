@@ -87,6 +87,7 @@ describe('overlay: item ops', () => {
 			tags: [],
 			add_count: 1,
 			added_at: AT,
+			pictures: [],
 			changed_seq: NEW_ROW_SEQ
 		});
 	});

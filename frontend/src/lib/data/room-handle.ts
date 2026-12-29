@@ -39,7 +39,7 @@ import {
 	type SnapshotStore
 } from './snapshot-store';
 import { ApiError } from './types';
-import type { List, Op, Room, SentOp, ShareLink } from './types';
+import type { Item, List, Op, Room, SentOp, ShareLink } from './types';
 import type { HeldOp, UnreadableOp } from './queue-entries';
 import { createQueueStorage, type QueueStorage } from './queue-storage';
 import { QueueView } from './queue-view.svelte';
@@ -61,6 +61,10 @@ export type RoomApi = Pick<
 	| 'deleteRoom'
 	| 'shareLink'
 	| 'resetShareLink'
+	| 'pictureUrl'
+	| 'linkPictureUrl'
+	| 'addPicture'
+	| 'deletePicture'
 >;
 
 export interface RoomOptions {
@@ -388,6 +392,38 @@ export class RoomHandle extends RoomEdits {
 		const blocked = this.#guardWrite();
 		if (blocked) return Promise.resolve(blocked);
 		return this.#call(() => this.#api.resetShareLink(this.slug, list.uid), true);
+	}
+
+	// Pictures. They need a connection: they are never queued.
+
+	pictureUrl(pictureUid: string): string {
+		return this.#api.pictureUrl(this.slug, pictureUid);
+	}
+
+	/** The picture of a link in the item's saved description. */
+	linkPictureUrl(item: Pick<Item, 'uid'>, link: string): string {
+		return this.#api.linkPictureUrl(this.slug, item.uid, link);
+	}
+
+	addPicture(item: Pick<Item, 'uid'>, jpeg: Blob): Promise<ActionResult> {
+		return this.#changePicture(() =>
+			this.#api.addPicture(this.pictureUrl(crypto.randomUUID()), item.uid, jpeg)
+		);
+	}
+
+	/** Deletes the picture for good. */
+	deletePicture(pictureUid: string): Promise<ActionResult> {
+		return this.#changePicture(() => this.#api.deletePicture(this.pictureUrl(pictureUid)));
+	}
+
+	async #changePicture(request: () => Promise<void>): Promise<ActionResult> {
+		const blocked = this.#guardWrite();
+		if (blocked) return blocked;
+		const result = await this.#call(request);
+		if (!result.ok) return result;
+		// The change is saved: a failed refresh is shown by the store, and live updates retry.
+		await this.store.refresh().catch(() => undefined);
+		return { ok: true, result: {} };
 	}
 
 	// Session

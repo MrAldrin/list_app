@@ -18,8 +18,10 @@ import {
 	deploy,
 	olderBackups,
 	parseBackup,
+	picturesCommand,
 	remoteCommand,
 	saveCopy,
+	savePictures,
 	shipping,
 	volume
 } from './deploy-backup';
@@ -91,6 +93,56 @@ it('includes committed WAL pages but not uncommitted writes', () => {
 	} finally {
 		db.close();
 	}
+});
+it('downloads only new picture files, checks them and reports missing ones', () => {
+	const jpeg = Buffer.from('picture bytes');
+	const [saved, gone] = [
+		'11111111-1111-4111-8111-111111111111',
+		'22222222-2222-4222-8222-222222222222'
+	];
+	const db = new DatabaseSync(source);
+	db.exec('CREATE TABLE item_pictures(id INTEGER PRIMARY KEY, uid, size, sha256)');
+	for (const uid of [saved, gone])
+		db.prepare('INSERT INTO item_pictures(uid,size,sha256) VALUES (?,?,?)').run(
+			uid,
+			15_000_000,
+			hash('sha256', jpeg)
+		);
+	db.close();
+	const remote = source.replace(/\.db$/, '') + '-pictures/items';
+	mkdirSync(remote, { recursive: true });
+	writeFileSync(join(remote, `${saved}.jpg`), jpeg);
+
+	const pictures = saveCopy(join(folder, 'copy.db'), parseBackup(snapshot(source)));
+	expect(pictures.map(({ uid }) => uid)).toEqual([saved, gone]);
+	const run = vi.fn((cmd: string[]) => execFileSync(cmd[3], cmd.slice(4), { encoding: 'utf8' }));
+	const target = join(folder, 'pictures');
+	expect(savePictures(target, pictures, run, source)).toEqual([gone]);
+	// 30 MB does not fit in one batch.
+	expect(run).toHaveBeenCalledTimes(2);
+	expect(readdirSync(target)).toEqual([`${saved}.jpg`]);
+	expect(readFileSync(join(target, `${saved}.jpg`))).toEqual(jpeg);
+	expect(statSync(join(target, `${saved}.jpg`)).mode & 0o777).toBe(0o600);
+	run.mockClear();
+	savePictures(target, pictures, run, source);
+	expect(run).toHaveBeenCalledTimes(1);
+
+	const many = Array.from({ length: 201 }, () => ({
+		...pictures[0],
+		uid: crypto.randomUUID(),
+		size: 1
+	}));
+	run.mockClear();
+	expect(savePictures(target, many, run, source)).toHaveLength(201);
+	expect(run).toHaveBeenCalledTimes(2);
+
+	const other = join(folder, 'other');
+	const wrong = [{ ...pictures[0], sha256: 'bad' }];
+	expect(() => savePictures(other, wrong, run, source)).toThrow(/Checksum/);
+	expect(() => savePictures(other, pictures, () => 'closed')).toThrow(/incomplete/);
+	expect(() => savePictures(other, pictures, () => 'PICTURES_END')).toThrow(/no answer/);
+	expect(() => picturesCommand([{ ...pictures[0], uid: "'; rm -rf /" }])).toThrow(/Invalid/);
+	expect(readdirSync(other)).toEqual([]);
 });
 it('refuses missing sources without creating them', () => {
 	const path = join(folder, 'missing.db');

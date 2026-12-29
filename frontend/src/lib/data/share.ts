@@ -19,12 +19,22 @@ function notForShareLinks(): Promise<never> {
 	return Promise.reject(new ApiError(403, 'invalid_request', 'A share link cannot do this.'));
 }
 
-export class ShareApi implements RoomApi {
-	readonly #api: Pick<Api, 'shareChanges' | 'sendShareOp' | 'shareEventsUrl' | 'resetShareLink'>;
+type ShareEndpoints = Pick<
+	Api,
+	| 'shareChanges'
+	| 'sendShareOp'
+	| 'shareEventsUrl'
+	| 'resetShareLink'
+	| 'sharePictureUrl'
+	| 'shareLinkPictureUrl'
+	| 'addPicture'
+	| 'deletePicture'
+>;
 
-	constructor(
-		api: Pick<Api, 'shareChanges' | 'sendShareOp' | 'shareEventsUrl' | 'resetShareLink'>
-	) {
+export class ShareApi implements RoomApi {
+	readonly #api: ShareEndpoints;
+
+	constructor(api: ShareEndpoints) {
 		this.#api = api;
 	}
 
@@ -49,6 +59,22 @@ export class ShareApi implements RoomApi {
 
 	eventsUrl(token: string): string {
 		return this.#api.shareEventsUrl(token);
+	}
+
+	pictureUrl(token: string, pictureUid: string): string {
+		return this.#api.sharePictureUrl(token, pictureUid);
+	}
+
+	linkPictureUrl(token: string, itemUid: string, link: string): string {
+		return this.#api.shareLinkPictureUrl(token, itemUid, link);
+	}
+
+	addPicture(url: string, itemUid: string, jpeg: Blob): Promise<void> {
+		return this.#api.addPicture(url, itemUid, jpeg);
+	}
+
+	deletePicture(url: string): Promise<void> {
+		return this.#api.deletePicture(url);
 	}
 
 	/**

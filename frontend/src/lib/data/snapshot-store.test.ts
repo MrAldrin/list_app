@@ -63,6 +63,7 @@ function roomData(slug = 'kitchen'): SnapshotData {
 				tags: ['Market'],
 				add_count: 1,
 				added_at: null,
+				pictures: [],
 				changed_seq: 8
 			}
 		]

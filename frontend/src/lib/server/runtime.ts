@@ -1,14 +1,11 @@
 import { SqliteClient } from '@effect/sql-sqlite-bun';
-import { Config, Context, Effect, Layer, Logger, ManagedRuntime, Redacted } from 'effect';
+import { Config, Effect, Layer, Logger, ManagedRuntime, Redacted } from 'effect';
 import { addSqlFunctions, migrate } from './database';
 import { maintainFeedDeletions } from './deletion-retention';
+import { maintainPictures } from './pictures';
+import { ServerConfig } from './server-config';
 import { maintainOpAnswers } from './op-retention';
 import { isAbsolute } from 'node:path';
-
-export class ServerConfig extends Context.Tag('listr/ServerConfig')<
-	ServerConfig,
-	{ readonly filename: string; readonly appPassword: Redacted.Redacted }
->() {}
 
 const databaseConfig = Config.all({
 	filename: Config.string('DB_PATH').pipe(
@@ -53,6 +50,7 @@ const Maintenance = Layer.scopedDiscard(
 		if (setting?.foreign_keys !== 1) yield* Effect.dieMessage('SQLite foreign keys are off');
 		yield* maintainOpAnswers;
 		yield* maintainFeedDeletions;
+		yield* maintainPictures;
 	})
 ).pipe(Layer.provideMerge(DatabaseLive));
 

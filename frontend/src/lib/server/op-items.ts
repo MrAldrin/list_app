@@ -88,6 +88,8 @@ export function applyItem(op: ItemOp, target?: ListRow) {
 			const dueCycle = cycle(due.date);
 			const description = yield* textField(op.description, 'Description', false);
 			yield* sql`INSERT INTO items(name,name_key,done,list_id,active_tags,description,quantity,completed_at,uid,date,due_time,due_timezone,due_at,due_cycle,due_cycle_started_at,add_count,added_at) VALUES (${name},${key},${Number(op.done)},${target.id},${JSON.stringify(op.tags)},${description},${Math.max(1, op.quantity)},${op.done ? op.completed_at : null},${itemUid},${due.date},${due.due_time},${due.due_timezone},${dueAt},${dueCycle.id},${dueCycle.start},${op.add_count ?? 1},${op.added_at ?? null})`;
+			for (const picture of op.pictures ?? [])
+				yield* sql`UPDATE item_pictures SET detached_at=NULL,item_id=(SELECT id FROM items WHERE uid=${itemUid}) WHERE uid=${uuid(picture)} AND list_id=${target.id} AND item_id IS NULL`;
 			return { item_uid: itemUid, ...(yield* itemChangeSequence(itemUid)) };
 		}
 		const itemUid = uuid(op.item_uid);

@@ -86,6 +86,7 @@ that has failed on Firefox or WebKit before.
 | Keyboard, focus, native dialog | `items` (suggestion keyboard and touch; core list journey), `due-center` (bell journey; bell keyboard), `accessibility` (control names; focus returns), `dialog` |
 | Layout, scroll, tap size | `bottom-bar`, `phone-fixes` (list top bar), `due-center-phone`, `tap-targets`, `toasts` |
 | Stored theme, first paint | `theme` (saved theme paints first) |
+| Pictures (canvas, file input) | `pictures` (photo to every phone; four pictures and undo; links) |
 | Unicode case rules | `items` (offline Unicode add) |
 | Install manifest | `install-browser` (manifest follows the page) |
 | Role split by engine | `deleted-lists` (stale write after list deletion) |

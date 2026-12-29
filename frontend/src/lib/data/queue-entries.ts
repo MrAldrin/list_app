@@ -106,7 +106,8 @@ const FIELDS: Record<Op['type'], Checks> = {
 		due_time: optional(nullable(str)),
 		due_timezone: optional(nullable(str)),
 		add_count: optional(num),
-		added_at: optional(nullable(str))
+		added_at: optional(nullable(str)),
+		pictures: optional(strs)
 	}
 };
 

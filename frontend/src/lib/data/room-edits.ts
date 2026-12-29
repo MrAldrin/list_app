@@ -198,7 +198,8 @@ export abstract class RoomEdits {
 			due_time: item.due_time,
 			due_timezone: item.due_timezone,
 			add_count: item.add_count,
-			added_at: item.added_at
+			added_at: item.added_at,
+			pictures: item.pictures
 		});
 		if (result.ok) this.#deleted.delete(itemUid);
 		return result;

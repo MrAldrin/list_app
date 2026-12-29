@@ -14,7 +14,7 @@ differs, agree which one changes. Details are in the linked guides.
 | Server | Bun, strict TypeScript and Effect 3, inside SvelteKit. |
 | API | JSON under `/api/v1`. See the [contract](docs/api.md). |
 | Live updates | Server-Sent Events: a one-way stream from server to browser. |
-| Database | SQLite: one file, used by one server process. |
+| Database | SQLite: one file, used by one server process. [Pictures](docs/item-pictures.md) are files beside it. |
 | Hosting | Railway, built from the root `Dockerfile`. See [deployment](docs/deployment.md). |
 
 One Bun process serves the app and the API from one address. There is no second
@@ -66,6 +66,8 @@ hiding checked items, run in the browser, so they work offline.
   not start without `APP_PASSWORD`. Changing it ends all admin sessions.
 - **Reminder settings** belong to one device, which has its own secret cookie.
 - **Failed sign-ins** are [limited](docs/api-rooms.md#sign-in-limit).
+- **Links in notes** are fetched by the server only from public internet addresses.
+  See [pictures](docs/item-pictures.md#how-it-works).
 - **Writes** must come from the app's own address. Other sites are never allowed
   (no CORS).
 

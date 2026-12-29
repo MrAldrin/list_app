@@ -19,6 +19,10 @@ const messages: Record<ApiCode, string> = {
 	not_found: 'Not found.',
 	room_unavailable: 'Room changed or no longer exists; refresh and try again',
 	invitation_unavailable: 'This invitation is invalid or no longer active.',
+	item_unavailable: 'The item is no longer available.',
+	picture_unavailable: 'The picture is no longer available.',
+	too_many_pictures: 'An item can have at most 4 pictures.',
+	picture_storage_full: 'There is no more room for pictures. Delete some first.',
 	op_id_reused: 'This op_id was already used for another request.',
 	revision_conflict: 'These settings changed in another tab. Refresh and review them.',
 	not_enrolled: 'Turn on reminders on this device first.',
@@ -48,9 +52,12 @@ export function apiErrorResponse({ status, code, message, headers }: ApiError): 
 	return json(encodeError({ error: { code, message } }), { status, headers });
 }
 
+export const PICTURE_CACHE = 'private, no-cache';
+
 export function withApiHeaders(response: Response): Response {
 	const headers = new Headers(response.headers);
-	headers.set('Cache-Control', 'no-store');
+	// A picture may be kept by the browser, but each use asks the server again.
+	if (headers.get('Cache-Control') !== PICTURE_CACHE) headers.set('Cache-Control', 'no-store');
 	headers.set(API_VERSION_HEADER, String(EXPECTED_API_VERSION));
 	headers.set('X-Content-Type-Options', 'nosniff');
 	headers.set('X-Frame-Options', 'DENY');
@@ -80,14 +87,32 @@ export function apiWriteError(event: RequestEvent): ApiError | undefined {
 	const hasBody =
 		headers.has('Transfer-Encoding') ||
 		(request.body !== null && headers.get('Content-Length') !== '0');
-	const isJson =
-		headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase() === 'application/json';
+	const type = headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
+	if (request.method === 'PUT' && event.route.id?.endsWith('/pictures/[uid]')) {
+		return type === 'image/jpeg'
+			? undefined
+			: apiError(415, 'invalid_request', 'Send a JPEG picture.');
+	}
+	const isJson = type === 'application/json';
 	if ((request.method !== 'DELETE' || hasBody) && !isJson) {
 		return apiError(415, 'invalid_request', 'Send a JSON body.');
 	}
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+/** Reads a picture upload, and stops as soon as it is too large. */
+export async function readPictureBody(request: Request, limit: number): Promise<Uint8Array> {
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	// Leaving the loop early cancels the rest of the body.
+	for await (const chunk of request.body ?? []) {
+		size += chunk.byteLength;
+		if (size > limit) throw apiError(413, 'invalid_request', 'The picture is too large.');
+		chunks.push(chunk);
+	}
+	return Buffer.concat(chunks);
+}
 
 async function readJson(request: Request): Promise<unknown> {
 	const reader = request.body?.getReader();

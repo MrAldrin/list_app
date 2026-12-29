@@ -16,6 +16,7 @@
 		onClose,
 		focusBox = false,
 		roomy = false,
+		wide = false,
 		children
 	}: {
 		title: string;
@@ -24,6 +25,8 @@
 		focusBox?: boolean;
 		/** Give a long form more of the visible screen, including while typing. */
 		roomy?: boolean;
+		/** Use the width of a large screen, for a picture. */
+		wide?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -84,6 +87,7 @@
 <dialog
 	bind:this={dialog}
 	class:roomy
+	class:wide
 	aria-labelledby={titleId}
 	tabindex={focusBox ? -1 : undefined}
 	oncancel={closeOnCancel}
@@ -122,6 +126,12 @@
 			100% - 1rem - var(--keyboard-top, 0px) - env(safe-area-inset-top) -
 				max(var(--keyboard, 0px), env(safe-area-inset-bottom))
 		);
+		padding: 0.75rem;
+	}
+
+	dialog.wide {
+		width: fit-content;
+		max-width: min(100% - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right), 60rem);
 		padding: 0.75rem;
 	}
 

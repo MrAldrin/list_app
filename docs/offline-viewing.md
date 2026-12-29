@@ -8,7 +8,7 @@ returns.
 
 - **Works:** add, check, edit, tag, delete and undo items; change tag and
   hide settings; rename or delete a list; rename the room.
-- **Needs a connection:** create a list, change the password, delete a room, show
+- **Needs a connection:** add or delete a [picture](item-pictures.md), create a list, change the password, delete a room, show
   or reset a share link, sign in or out, admin and invitations. These controls
   say "Needs a connection".
 

@@ -19,7 +19,8 @@ describe the exact shapes, and the frontend uses their types.
 
 - Base path `/api/v1`. Requests and responses are JSON (`Content-Type:
   application/json`). Every response has `Cache-Control: no-store` and an
-  `X-Api-Version` header (see [API version](#api-version)).
+  `X-Api-Version` header (see [API version](#api-version)). The
+  [picture endpoints](api-lists-items.md#pictures) are the exception: they carry JPEG.
 - Lists and items are identified by `uid`, a UUID string. A `uid` is never
   reused. Integer IDs, password hashes and room tokens are never sent. Share
   tokens are sent only to room members, by the share-link endpoints.
@@ -73,8 +74,8 @@ HTTP errors use one shape:
 |---|---|---|
 | 400 | `invalid_request` | Body is not valid JSON |
 | 405 | `invalid_request` | Known API path, wrong method (`Allow` header lists the right ones) |
-| 413 | `invalid_request` | Body larger than 64 KB |
-| 415 | `invalid_request` | Write without `Content-Type: application/json` |
+| 413 | `invalid_request` | Body larger than 64 KB (a picture: 500,000 bytes) |
+| 415 | `invalid_request` | Write without `Content-Type: application/json` (a picture: `image/jpeg`) |
 | 422 | `invalid_request` | Body is not a JSON object, missing, unknown or wrong fields (types are strict: `"3"` is not a number), a number out of range, unknown op `type`, bad `since`, a client `uid` already used |
 | 401 | `invalid_password` | `POST …/session`: wrong password **or** unknown room (identical); admin sign-in: wrong password |
 | 401 | `admin_required` | Admin endpoint without admin sign-in |
@@ -84,6 +85,8 @@ HTTP errors use one shape:
 | 403 | `wrong_password` | Change password or delete room: wrong room password (you have access) |
 | 404 | `not_found` | Unknown API path |
 | 404 | `list_unavailable` | Share-link endpoints: the list is gone or in another room |
+| 404 | `item_unavailable`, `picture_unavailable` | [Pictures](api-lists-items.md#pictures): the item or picture is gone, or outside the caller's room or shared list |
+| 409 | `too_many_pictures`, `picture_storage_full` | The item has 4 pictures; all pictures together use the whole space |
 | 404 | `room_unavailable` | Admin password reset or delete: no room has this slug |
 | 404 | `invitation_unavailable` | Creation invitation: unknown, expired, revoked, deleted or at its 5-room limit (identical) |
 | 409 | `op_id_reused` | Same `op_id` sent again with a different body |
@@ -95,13 +98,14 @@ HTTP errors use one shape:
 
 ## Writes: same-origin rule
 
-Every `POST` and `DELETE` must:
+Every `POST`, `PUT` and `DELETE` must:
 
 - send `Origin` equal to the server's own origin (scheme and host), and
   `Sec-Fetch-Site` either absent or `same-origin`. CORS is never enabled.
 - send a JSON body with `Content-Type: application/json` (`DELETE …/session`
-  has no body).
+  and `DELETE …/pictures/{uid}` have no body; a picture `PUT` sends JPEG).
 
 `GET` requests change no data and need only the cookie. One exception is
-housekeeping: listing invitations deletes old inactive ones.
+housekeeping: listing invitations deletes old inactive ones. Another is that
+reading a link picture saves a copy of it.
 `DELETE /api/v1/rooms/{slug}` has a JSON body.

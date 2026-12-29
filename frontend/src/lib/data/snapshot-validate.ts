@@ -131,6 +131,8 @@ function validItem(value: unknown, seq: number): value is Item {
 		(typeof value.added_at !== 'string' || !Number.isFinite(Date.parse(value.added_at)))
 	)
 		return false;
+	// Saved before items had pictures: a missing list is none.
+	if (value.pictures !== undefined && !validTags(value.pictures)) return false;
 	return validTags(value.tags) && isSequence(value.changed_seq) && value.changed_seq <= seq;
 }
 
@@ -171,6 +173,7 @@ function copyItem(item: Item): Item {
 		tags: [...item.tags],
 		add_count: item.add_count ?? 1,
 		added_at: item.added_at ?? null,
+		pictures: [...(item.pictures ?? [])],
 		changed_seq: item.changed_seq
 	};
 }

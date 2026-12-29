@@ -36,6 +36,10 @@ function shareLinkPath(slug: string, listUid: string): string {
 	return roomPath(slug, `lists/${encodeURIComponent(listUid)}/share-link`);
 }
 
+function linkPicturePath(itemUid: string, link: string): string {
+	return `items/${itemUid}/link-picture?url=${encodeURIComponent(link)}`;
+}
+
 /** Statuses worth retrying later with the same request: the server is down or busy. */
 export function isRetryable(error: unknown): boolean {
 	if (error instanceof NetworkError) return true;
@@ -66,7 +70,10 @@ export class Api {
 		}
 		const headers: Record<string, string> = { Accept: 'application/json' };
 		const init: RequestInit = { method, headers, credentials: 'same-origin' };
-		if (body !== undefined) {
+		if (body instanceof Blob) {
+			headers['Content-Type'] = body.type;
+			init.body = body;
+		} else if (body !== undefined) {
 			headers['Content-Type'] = 'application/json';
 			init.body = JSON.stringify(body);
 		}
@@ -147,6 +154,26 @@ export class Api {
 
 	eventsUrl(slug: string): string {
 		return roomPath(slug, 'events');
+	}
+
+	// Pictures. The address is also the `src` of an <img>.
+
+	pictureUrl(slug: string, pictureUid: string): string {
+		return roomPath(slug, `pictures/${pictureUid}`);
+	}
+
+	/** The server answers with the link's picture, or 204 when it has none. */
+	linkPictureUrl(slug: string, itemUid: string, link: string): string {
+		return roomPath(slug, linkPicturePath(itemUid, link));
+	}
+
+	/** Adds a JPEG to an item. The new picture's uid is in `url`, so a repeat adds it once. */
+	addPicture(url: string, itemUid: string, jpeg: Blob): Promise<void> {
+		return this.request<void>('PUT', `${url}?item=${itemUid}`, jpeg);
+	}
+
+	deletePicture(url: string): Promise<void> {
+		return this.request<void>('DELETE', url);
 	}
 
 	// Admin (APP_PASSWORD): never gives room access.
@@ -243,6 +270,14 @@ export class Api {
 
 	shareEventsUrl(token: string): string {
 		return sharePath(token, 'events');
+	}
+
+	sharePictureUrl(token: string, pictureUid: string): string {
+		return sharePath(token, `pictures/${pictureUid}`);
+	}
+
+	shareLinkPictureUrl(token: string, itemUid: string, link: string): string {
+		return sharePath(token, linkPicturePath(itemUid, link));
 	}
 }
 

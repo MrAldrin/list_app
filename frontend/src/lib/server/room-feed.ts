@@ -29,13 +29,14 @@ type ListRow = Pick<typeof List.Type, 'uid' | 'slug' | 'name' | 'changed_seq'> &
 
 type ItemRow = Omit<
 	typeof Item.Type,
-	'done' | 'quantity' | 'description' | 'tags' | 'add_count'
+	'done' | 'quantity' | 'description' | 'tags' | 'add_count' | 'pictures'
 > & {
 	done: number | null;
 	quantity: number | null;
 	description: string | null;
 	active_tags: string | null;
 	add_count: number | null;
+	pictures: string | null;
 };
 
 // Use -1 for a full snapshot: rows from before change tracking can have seq 0.
@@ -78,7 +79,8 @@ export function readFeedItems(roomId: number, after = -1, listId?: number) {
 		const rows = yield* sql<ItemRow>`
 			SELECT i.uid, l.uid AS list_uid, i.name, i.done, i.completed_at, i.quantity,
 			       i.description, i.active_tags, i.changed_seq, i.date, i.add_count, i.added_at,
-			       i.due_time, i.due_timezone, i.due_at
+			       i.due_time, i.due_timezone, i.due_at,
+			       (SELECT group_concat(uid, ',' ORDER BY id) FROM item_pictures WHERE item_id = i.id) AS pictures
 			FROM items AS i JOIN lists AS l ON l.id = i.list_id
 			WHERE l.room_id = ${roomId} AND i.changed_seq > ${after}
 			${listId === undefined ? sql`` : sql`AND l.id = ${listId}`}
@@ -92,6 +94,7 @@ export function readFeedItems(roomId: number, after = -1, listId?: number) {
 				description,
 				completed_at,
 				add_count,
+				pictures,
 				...row
 			}): typeof Item.Type => ({
 				...row,
@@ -100,7 +103,8 @@ export function readFeedItems(roomId: number, after = -1, listId?: number) {
 				quantity: quantity ?? 1,
 				description: description ?? '',
 				tags: tags(active_tags),
-				add_count: add_count ?? 1
+				add_count: add_count ?? 1,
+				pictures: pictures?.split(',') ?? []
 			})
 		);
 	});

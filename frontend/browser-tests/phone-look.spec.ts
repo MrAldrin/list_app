@@ -7,19 +7,24 @@
  */
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { BrowserContextOptions, Page } from '@playwright/test';
 import {
 	PHONE,
 	addItem,
+	apiSeed,
+	apiSignIn,
 	adminSignIn,
 	appUrl,
 	createList,
 	dismissToasts,
+	openList,
 	roomAppUrl,
 	signIn
 } from './support/app';
 import { expect, test } from './support/fixtures';
-import { FRONTEND } from './support/server';
+import { bitmap, phonePhoto } from './support/pictures';
+import { FRONTEND, type TestServer } from './support/server';
+import { savedOp } from './support/steps';
 
 const OUT = path.resolve(FRONTEND, '../.phone-look');
 
@@ -82,4 +87,55 @@ test('phone look', { tag: '@phone-look' }, async ({ server, openSession }) => {
 	await page.goto(invitation);
 	await expect(page.getByLabel('Room name')).toBeVisible();
 	await shot(page, '07-create-room');
+
+	await picturesLook(server, openSession);
 });
+
+/** Pictures in the item editor, enlarged and in the list. */
+async function picturesLook(
+	server: TestServer,
+	openSession: (role: string, options: BrowserContextOptions) => Promise<Page>
+): Promise<void> {
+	// A service worker would hide the requests from `page.route`.
+	const page = await openSession('pictures', { ...IPHONE, serviceWorkers: 'block' });
+	await apiSignIn(page, server);
+	const url = (await apiSeed(page, server, { Party: ['milk', 'bread'] })).Party;
+	await openList(page, url, 'Party');
+	await page.route(/link-picture/, (route) =>
+		route.request().url().includes('2Fshop.test')
+			? route.fulfill({ contentType: 'image/jpeg', body: phonePhoto(300, 200) })
+			: route.fulfill({ status: 204 })
+	);
+	const openMilk = () => page.getByRole('button', { name: /^milk/ }).click();
+	await openMilk();
+	const dialog = page.getByRole('dialog', { name: 'Edit Item' });
+	await dialog
+		.getByRole('textbox', { name: 'Description / Notes' })
+		.fill('This kind: https://shop.test/milk or https://www.other-shop.test/a');
+	const saved = page.waitForResponse(savedOp);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await saved;
+	await openMilk();
+	await dialog.getByLabel('Choose pictures').setInputFiles([
+		{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: phonePhoto(1200, 900) },
+		{ name: 'b.bmp', mimeType: 'image/bmp', buffer: bitmap(900, 600) },
+		{ name: 'c.bmp', mimeType: 'image/bmp', buffer: bitmap(300, 900) }
+	]);
+	await expect(dialog.getByRole('list', { name: 'Pictures' }).locator('img')).toHaveCount(3);
+	await dialog.getByRole('button', { name: 'Add picture' }).scrollIntoViewIfNeeded();
+	await shot(page, '09-item-pictures');
+	await dialog.getByRole('list', { name: 'Links in notes' }).scrollIntoViewIfNeeded();
+	await shot(page, '10-item-links');
+	await dialog.getByRole('button', { name: 'Picture 1' }).click();
+	await expect(page.getByRole('img', { name: 'Enlarged' })).toBeVisible();
+	await shot(page, '11-picture-enlarged');
+	await page.getByRole('button', { name: 'Delete picture' }).click();
+	await shot(page, '12-picture-delete');
+	const question = page.getByRole('dialog', { name: 'Delete picture?' });
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await page.getByRole('button', { name: /^milk/ }).scrollIntoViewIfNeeded();
+	await shot(page, '13-list-with-pictures');
+}

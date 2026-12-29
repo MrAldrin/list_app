@@ -34,6 +34,59 @@ function bcrypt(method: string, args: unknown[]) {
 	);
 }
 
+// Use Bun's own image code too: Node has none. Tests see the real sizes and errors.
+class BunImage {
+	steps: [string, unknown[]][] = [];
+	constructor(
+		readonly data: Uint8Array,
+		readonly options: unknown
+	) {}
+	resize(...args: unknown[]) {
+		this.steps.push(['resize', args]);
+		return this;
+	}
+	jpeg(...args: unknown[]) {
+		this.steps.push(['jpeg', args]);
+		return this;
+	}
+	async buffer(): Promise<Buffer> {
+		return bunImage(this.data, this.options, this.steps);
+	}
+}
+function bunImage(data: Uint8Array, options: unknown, steps: unknown): Buffer {
+	const code = `
+		const input = Buffer.from(await Bun.stdin.arrayBuffer());
+		const [options, steps] = JSON.parse(process.argv[1]);
+		let image = new Bun.Image(input, options);
+		for (const [name, args] of steps) image = image[name](...args);
+		process.stdout.write(await image.buffer());`;
+	return execFileSync('bun', ['--no-env-file', '-e', code, JSON.stringify([options, steps])], {
+		input: data,
+		stdio: 'pipe',
+		maxBuffer: 32 * 1024 * 1024
+	});
+}
+
+/** A real JPEG of one color. */
+export function testJpeg(width = 40, height = 30): Uint8Array<ArrayBuffer> {
+	// A 1-pixel GIF, made larger.
+	const pixel = Buffer.from('R0lGODlhAQABAIAAAP8AAP///ywAAAAAAQABAAACAkQBADs=', 'base64');
+	return new Uint8Array(
+		bunImage(pixel, {}, [
+			['resize', [width, height, { fit: 'fill' }]],
+			['jpeg', [{ quality: 80 }]]
+		])
+	);
+}
+export async function pictureSize(data: Uint8Array): Promise<{ width: number; height: number }> {
+	const code = `
+		const { width, height } = await new Bun.Image(Buffer.from(await Bun.stdin.arrayBuffer())).metadata();
+		console.log(JSON.stringify({ width, height }))`;
+	return JSON.parse(
+		execFileSync('bun', ['--no-env-file', '-e', code], { input: data, encoding: 'utf8' })
+	);
+}
+
 export function serverDatabase({ fastRoomHashes = false } = {}) {
 	let directory: string;
 	let template: string;
@@ -53,6 +106,7 @@ export function serverDatabase({ fastRoomHashes = false } = {}) {
 		vi.stubEnv('APP_PASSWORD', password);
 		vi.stubEnv('MODE', 'typescript-server');
 		vi.stubGlobal('Bun', {
+			Image: BunImage,
 			password: {
 				verify: async (...args: unknown[]) => bcrypt('verify', args),
 				hash: async (value: string, options: { algorithm: string; cost: number }) => {
@@ -98,7 +152,7 @@ export function client(origin = 'https://list.test') {
 		const request = new Request(url, {
 			method,
 			headers: { origin, 'content-type': 'application/json', ...headers },
-			body: JSON.stringify(body)
+			body: body instanceof Uint8Array ? new Uint8Array(body) : JSON.stringify(body)
 		});
 		for (const [file, load] of Object.entries(routes)) {
 			const route = file.slice('/src/routes'.length, -'/+server.ts'.length);

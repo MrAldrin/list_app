@@ -1,0 +1,86 @@
+-- allium: 3
+-- Pictures on items, and pictures of the links in an item's notes.
+-- Sources: frontend/src/lib/server/pictures.ts, link-image.ts and
+-- public-address.ts, frontend/src/lib/list/ItemPictures.svelte.
+-- See docs/item-pictures.md. Approved by the owner in lr-scf and lr-d23.
+
+use "./room-access.allium" as access
+use "./item-operations.allium" as ops
+
+config {
+    max_pictures: Integer = 4
+    undo_period: Duration = 7.days
+}
+
+entity Item {
+    list: ops/List
+    pictures: Picture with item = this
+}
+
+-- item is null while a deleted item can still be restored.
+entity Picture {
+    item: Item?
+}
+
+rule AddPicture {
+    when: AddPicture(browser, scope, item, photo)
+    requires: item.list.room = scope.room
+    requires: scope.shared_list = null or item.list = scope.shared_list
+    requires: item.pictures.count < config.max_pictures
+    requires: is_readable_picture(photo)
+    requires: storage_has_room_for(photo)
+    ensures: Picture.created(item: item)
+}
+
+rule DeletePicture {
+    when: DeletePicture(browser, scope, picture)
+    requires: picture.item != null
+    requires: picture.item.list.room = scope.room
+    requires: scope.shared_list = null or picture.item.list = scope.shared_list
+    ensures: not exists picture
+}
+
+invariant PictureLimit {
+    for item in Items:
+        item.pictures.count <= config.max_pictures
+}
+
+surface ItemPictures {
+    facing browser: access/Browser
+    context scope: ops/OpScope
+    provides:
+        AddPicture(browser, scope, item, photo)
+        DeletePicture(browser, scope, picture)
+
+    @guarantee SmallAndPrivate
+        -- The phone makes the picture small before it sends it. The server
+        -- makes it again: at most 1600 pixels, upright, as JPEG, without
+        -- hidden data such as the place. The sent file is never kept.
+        -- Every read checks current access to the item's room or share link.
+
+    @guarantee ChangeAtOnce
+        -- Adding and deleting do not wait for Save, and need a connection.
+        -- They are never queued. Other open pages see the change live. A
+        -- repeat of the same upload adds one picture. Deleting a picture
+        -- asks first and cannot be undone. A picture change alone does not
+        -- make a waiting text edit conflict.
+
+    @guarantee UndoItemDelete
+        -- Undo of an item delete brings its pictures back, only in the same
+        -- list, for undo_period. After that, or when the list or room is
+        -- deleted, the pictures are removed for good.
+
+    @guarantee LinkPictures
+        -- The saved notes' links (at most 10) are shown below the notes and
+        -- open the site. The server finds one picture per link: the link
+        -- itself, or the picture that its page names for sharing. It keeps a
+        -- small copy, so phones do not contact the site. A link without a
+        -- picture stays a plain link and is tried again after a day.
+        -- Link pictures do not count toward max_pictures.
+
+    @guarantee SafeFetch
+        -- Fetch only links in notes that the caller can read, and only from
+        -- public internet addresses on the normal web ports. Check every
+        -- redirect again, and connect to the address that was checked.
+        -- Limit time, size, redirects and the number of fetches at once.
+}

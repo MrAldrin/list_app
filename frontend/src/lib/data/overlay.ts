@@ -304,7 +304,8 @@ function projectRestore(
 		due_timezone: op.date && op.due_time ? (op.due_timezone ?? null) : null,
 		due_at: null,
 		add_count: op.add_count ?? 1,
-		added_at: op.added_at ?? null
+		added_at: op.added_at ?? null,
+		pictures: op.pictures ?? []
 	});
 }
 
@@ -330,6 +331,7 @@ function newRow(
 		tags: [],
 		add_count: 1,
 		added_at: null,
+		pictures: [],
 		changed_seq: NEW_ROW_SEQ
 	};
 }

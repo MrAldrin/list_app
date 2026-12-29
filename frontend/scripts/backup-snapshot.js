@@ -16,6 +16,9 @@ function verify(path) {
 		) {
 			throw Error('Backup integrity or foreign key check failed');
 		}
+		// Older databases have no pictures.
+		if (!db.query("SELECT 1 FROM sqlite_master WHERE name = 'item_pictures'").get()) return [];
+		return db.query('SELECT uid, size, sha256 FROM item_pictures ORDER BY id').all();
 	} finally {
 		db.close();
 	}
@@ -28,7 +31,8 @@ if (process.argv.includes('--verify')) {
 	try {
 		const path = join(folder, 'copy.db');
 		writeFileSync(path, readFileSync(source), { flag: 'wx', mode: 0o600 });
-		verify(path);
+		// The picture files that belong to this copy, for the deployment tool.
+		console.log(JSON.stringify(verify(path)));
 	} finally {
 		rmSync(folder, { recursive: true });
 	}

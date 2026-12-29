@@ -1,6 +1,7 @@
 <!--
 	"Edit Item": name, description, quantity and date, saved together (or not at all).
 	The date is optional: "Clear" removes it. Enter in the name field saves.
+	Pictures are below the notes; they are added and deleted at once, not on Save.
 	Tags are chips that change at once, not on Save: one tag per item in single
 	mode, several in multi mode.
 	A muted line shows how often the item was added and when it was last added
@@ -16,6 +17,8 @@
 	import type { Item, RoomHandle, TagSettings } from '#lib/data/index.ts';
 	import FormDialog from '#lib/ui/FormDialog.svelte';
 	import PolicyEditor from '#lib/reminders/PolicyEditor.svelte';
+	import ItemPictures, { type LinkPicture, type Picture } from './ItemPictures.svelte';
+	import PictureViewer from './PictureViewer.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { addedLabel, lastAddedLabel, stepQuantity } from './items';
 	import { tagColor } from './tags';
@@ -28,7 +31,12 @@
 		itemTags,
 		tags,
 		tagSettings,
+		pictures,
+		links,
 		canEdit,
+		online,
+		onAddPicture,
+		onDeletePicture,
 		onSave,
 		onTag,
 		onDelete,
@@ -42,8 +50,16 @@
 		tags: readonly string[];
 		/** The tag colors, and the mode (one or several tags per item). */
 		tagSettings: TagSettings;
+		/** The item's pictures now; like tags, they change at once and not on Save. */
+		pictures: readonly Picture[];
+		/** The links in the saved description, each with the address of its picture. */
+		links: readonly LinkPicture[];
 		/** Whether shared-data writes are authorized. */
 		canEdit: boolean;
+		/** Pictures need the server. */
+		online: boolean;
+		onAddPicture: (picture: Blob) => Promise<{ ok: true } | { ok: false; message: string }>;
+		onDeletePicture: (uid: string) => Promise<void>;
 		/** Saves the fields. The parent closes the dialog if it worked. */
 		onSave: (changes: {
 			name: string;
@@ -60,6 +76,7 @@
 	} = $props();
 
 	let remindersOpen = $state(false);
+	let viewing = $state.raw<Picture | null>(null);
 	const lastAdded = $derived(lastAddedLabel(item.added_at));
 
 	const nameId = $props.id();
@@ -124,6 +141,7 @@
 		bind:value={description}
 		maxlength={MAX_DESCRIPTION_LENGTH}
 		rows="8"></textarea>
+	<ItemPictures {pictures} {links} {online} onAdd={onAddPicture} onView={(it) => (viewing = it)} />
 	<div class="quantity">
 		<span id="{nameId}-quantity">Quantity</span>
 		<div class="stepper" role="group" aria-labelledby="{nameId}-quantity">
@@ -264,6 +282,15 @@
 		<span class="spacer"></span>
 	{/snippet}
 </FormDialog>
+{#if viewing}
+	{@const shown = viewing}
+	<PictureViewer
+		src={shown.src}
+		canDelete={online}
+		onDelete={() => onDeletePicture(shown.uid)}
+		onClose={() => (viewing = null)}
+	/>
+{/if}
 {#if remindersOpen && reminderRoom}
 	<PolicyEditor
 		room={reminderRoom}

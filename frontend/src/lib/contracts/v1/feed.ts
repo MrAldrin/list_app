@@ -45,6 +45,8 @@ export const Item = Schema.Struct({
 	tags: Tags,
 	add_count: AddCount,
 	added_at: Schema.NullOr(Schema.String),
+	// Picture uids, oldest first. The files have their own endpoint.
+	pictures: Schema.mutable(Schema.Array(Uid)),
 	changed_seq: Seq
 }).pipe(Schema.mutable);
 export const Deletion = Schema.Struct({ kind: Schema.Literal('list', 'item'), uid: Uid });

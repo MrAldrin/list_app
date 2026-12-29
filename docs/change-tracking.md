@@ -4,7 +4,8 @@ The database numbers every change in a room. The
 [changes feed](api-sync.md#reading-the-changes-feed) uses the numbers to send only
 what is new.
 
-SQLite triggers in `frontend/scripts/schema.sql` do the counting, inside the
+SQLite triggers in `frontend/scripts/schema.sql` and the
+[migrations](deployment.md#schema-migrations) do the counting, inside the
 writer's transaction. They cover every way to write. A write that is rolled back
 leaves no trace.
 
@@ -33,6 +34,7 @@ its floor. The floor stops it from dropping when old deletions are removed.
 | Add or change a list or item | Count up and stamp `changed_seq`. A new row without a `uid` gets one. |
 | Delete a list or item | Count up and add a `deletions` row. |
 | Rename a room | Count up. |
+| Add or delete a picture | Count up and stamp the item. |
 
 Deleting a list records each item first, then the list. Password, token and
 room-creation writes do not count. Resetting a share link does, which is harmless.

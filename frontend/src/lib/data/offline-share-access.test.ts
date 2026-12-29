@@ -10,7 +10,8 @@ import {
 	makeList,
 	ROOM,
 	settle,
-	waitFor
+	waitFor,
+	sharePictures
 } from './test-helpers';
 import { ApiError, NetworkError } from './types';
 import type { Feed, OpResponse, SentOp } from './types';
@@ -78,6 +79,7 @@ describe('share snapshot privacy', () => {
 		const onlineApi = new ShareApi({
 			shareChanges: vi.fn(async () => memberFeed),
 			sendShareOp: shareSend,
+			...sharePictures,
 			shareEventsUrl: shareUrl,
 			resetShareLink: reset
 		});
@@ -102,6 +104,7 @@ describe('share snapshot privacy', () => {
 		const offlineApi = new ShareApi({
 			shareChanges: offlineChanges,
 			sendShareOp: shareSend,
+			...sharePictures,
 			shareEventsUrl: shareUrl,
 			resetShareLink: reset
 		});
@@ -141,6 +144,7 @@ describe('room membership versus share access', () => {
 		const api = new ShareApi({
 			shareChanges: changes,
 			sendShareOp: vi.fn(),
+			...sharePictures,
 			shareEventsUrl: (value) => `/api/v1/share/${value}/events`,
 			resetShareLink: vi.fn(async () => {
 				throw new ApiError(401, 'not_authenticated', 'Sign in to this room.');
@@ -203,6 +207,7 @@ describe('room membership versus share access', () => {
 		const api = new ShareApi({
 			shareChanges: changes,
 			sendShareOp,
+			...sharePictures,
 			shareEventsUrl: (value) => `/api/v1/share/${value}/events`,
 			resetShareLink: reset
 		});
@@ -256,6 +261,7 @@ describe('room membership versus share access', () => {
 		const api = new ShareApi({
 			shareChanges: changes,
 			sendShareOp: vi.fn(),
+			...sharePictures,
 			shareEventsUrl: (value) => `/api/v1/share/${value}/events`,
 			resetShareLink: reset
 		});

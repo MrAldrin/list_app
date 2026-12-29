@@ -10,6 +10,11 @@ it('uses the settled tag-only version without changing draft fields', () => {
 	expect(itemEditBase(opened, tagged)).toBe(tagged);
 });
 
+it('uses the settled version when only pictures changed', () => {
+	const pictured = { ...opened, pictures: ['picture'], changed_seq: 6 };
+	expect(itemEditBase(opened, pictured)).toBe(pictured);
+});
+
 it.each([
 	{ name: 'Other' },
 	{ description: 'Someone else wrote this' },

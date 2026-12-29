@@ -31,6 +31,13 @@ beforeEach(() => {
 	const result = create(path);
 	expect(result.status, result.stderr).toBe(0);
 });
+/** A database as it was before every migration. */
+function baseline() {
+	const db = new Database(join(dir, 'baseline.db'), { create: true });
+	db.exec(readFileSync('scripts/schema.sql', 'utf8'));
+	db.exec("INSERT INTO rooms(name,slug,password_hash) VALUES ('Home','home','x')");
+	return db;
+}
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 it('requires a new absolute destination and a usable Home password', () => {
@@ -44,7 +51,7 @@ it('requires a new absolute destination and a usable Home password', () => {
 
 it('seeds just Home with the supported schema and Unicode version', () => {
 	using db = new DatabaseSync(path, { readOnly: true });
-	expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 18 });
+	expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 19 });
 	expect(db.prepare('SELECT * FROM item_name_key_metadata').all()).toEqual([
 		{ singleton: 1, algorithm_version: 1, unicode_version: '15.1.0' }
 	]);
@@ -63,16 +70,16 @@ it('seeds just Home with the supported schema and Unicode version', () => {
 
 it('is ready for the server, which refuses a newer or older database', () => {
 	using db = new Database(path, { create: false });
-	expect(migrate(db)).toBe(18);
-	db.run('PRAGMA user_version = 19');
-	expect(() => migrate(db)).toThrow('version 19 is not supported');
+	expect(migrate(db)).toBe(19);
+	db.run('PRAGMA user_version = 20');
+	expect(() => migrate(db)).toThrow('version 20 is not supported');
 	db.run('PRAGMA user_version = 17');
 	expect(() => migrate(db)).toThrow('version 17 is not supported');
 	expect(db.isTransaction).toBe(false);
 });
 
 it('applies each missing migration once and keeps the data', () => {
-	using db = new Database(path, { create: false });
+	using db = baseline();
 	const color = "ALTER TABLE rooms ADD COLUMN color TEXT; UPDATE rooms SET color='blue'";
 	const rename = "UPDATE rooms SET color=color||'!'";
 	const rooms = () => db.prepare('SELECT name,color FROM rooms').all();
@@ -84,6 +91,29 @@ it('applies each missing migration once and keeps the data', () => {
 	expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 20 });
 });
 
+it('adds pictures to a database that already has items', () => {
+	using db = baseline();
+	db.function('listr_normalize_item_name', (name) => trimText(String(name)));
+	db.function('listr_item_name_key', (name) => itemNameKey(String(name)));
+	db.exec(`INSERT INTO lists(name,slug,room_id,share_token) SELECT 'Shopping','shopping',id,'test' FROM rooms;
+	INSERT INTO items(name,name_key,list_id,done) SELECT 'Bread','bread',id,0 FROM lists;`);
+	const items = () => db.prepare('SELECT * FROM items').all() as { changed_seq: number }[];
+	const [before] = items();
+	expect(migrate(db)).toBe(19);
+	expect(items()).toEqual([before]);
+	db.run('PRAGMA foreign_keys = ON');
+	db.exec(
+		`INSERT INTO item_pictures(uid,list_id,item_id,size,sha256) SELECT 'a',list_id,id,1,'x' FROM items`
+	);
+	expect(items()[0].changed_seq).toBe(before.changed_seq + 1);
+	db.exec('DELETE FROM items');
+	expect(db.prepare('SELECT uid,item_id,detached_at FROM item_pictures').all()).toEqual([
+		{ uid: 'a', item_id: null, detached_at: expect.stringMatching(/^2/) }
+	]);
+	db.exec('DELETE FROM lists');
+	expect(db.prepare('SELECT * FROM item_pictures').all()).toEqual([]);
+});
+
 it.each([
 	['a later migration has an error', 'UPDATE missing SET x=1', /no such table/],
 	[
@@ -92,7 +122,7 @@ it.each([
 		/broke a link/
 	]
 ])('changes nothing if %s', (_, sql, message) => {
-	using db = new Database(path, { create: false });
+	using db = baseline();
 	expect(() => migrate(db, ['CREATE TABLE extra(x)', sql])).toThrow(message);
 	expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 18 });
 	expect(db.prepare("SELECT name FROM sqlite_master WHERE name='extra'").all()).toEqual([]);
