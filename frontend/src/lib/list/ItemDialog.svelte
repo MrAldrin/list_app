@@ -2,6 +2,8 @@
 	"Edit Item": name, notes, quantity and date, saved together (or not at all).
 	It shows only what is in use: a time needs a date, and the time zone needs a
 	time. Enter in the name field saves.
+	While the phone keyboard is open for the notes, only the notes, Cancel and
+	Save show. A quick pull down on the notes closes the keyboard.
 	Pictures are in the notes box; they are added and deleted at once, not on Save.
 	Tags are chips that change at once, not on Save: one tag per item in single
 	mode, several in multi mode.
@@ -110,6 +112,28 @@
 			dueTimezone = (reminderRoom && deviceZone(reminderRoom)) || DEFAULT_TIME_ZONE;
 	}
 	const validDue = $derived(!date || !dueTime || validZone);
+
+	// A quick pull down on the notes closes the phone keyboard, so the other
+	// controls come back. Not while the notes can still scroll up, and not for
+	// a slow drag or with selected text: those move the cursor or selection.
+	const PULL_DISTANCE = 40;
+	const PULL_TIME = 400;
+	let pull: { y: number; at: number } | null = null;
+	function startPull(event: TouchEvent & { currentTarget: HTMLTextAreaElement }) {
+		const { scrollTop, selectionStart, selectionEnd } = event.currentTarget;
+		const free =
+			event.touches.length === 1 &&
+			scrollTop <= 0 &&
+			selectionStart === selectionEnd &&
+			document.documentElement.hasAttribute('data-keyboard');
+		pull = free ? { y: event.touches[0].clientY, at: event.timeStamp } : null;
+	}
+	function movePull(event: TouchEvent & { currentTarget: HTMLTextAreaElement }) {
+		if (!pull || event.timeStamp - pull.at > PULL_TIME) return;
+		if (event.touches[0].clientY - pull.y < PULL_DISTANCE) return;
+		pull = null;
+		event.currentTarget.blur();
+	}
 </script>
 
 <FormDialog
@@ -145,14 +169,16 @@
 			event.preventDefault();
 			event.currentTarget.form?.requestSubmit();
 		}}></textarea>
-	<label for={descriptionId}>Description / Notes</label>
+	<label class="notes-label" for={descriptionId}>Description / Notes</label>
 	<div class="notes">
 		<textarea
 			class="description"
 			id={descriptionId}
 			bind:value={description}
 			maxlength={MAX_DESCRIPTION_LENGTH}
-			rows="4"></textarea>
+			rows="4"
+			ontouchstart={startPull}
+			ontouchmove={movePull}></textarea>
 		<ItemPictures {pictures} {links} onView={(it) => (viewing = it)} />
 	</div>
 	<div class="options">
@@ -285,8 +311,55 @@
 		display: block;
 		width: 100%;
 		min-height: 4.5rem;
+		/* At least 12 lines; more on a tall screen. */
+		max-height: max(18rem, 45dvh);
 		border: none;
 		background: none;
+	}
+
+	/* Without `field-sizing` the field cannot grow, so it starts larger. */
+	@supports not (field-sizing: content) {
+		.description {
+			min-height: 12rem;
+		}
+	}
+
+	/* Writing notes with the phone keyboard open: the notes fill the screen
+	   above the keyboard, and only Cancel and Save stay. The dialog, its
+	   title and the form belong to other components, so these are global. */
+	:global(:root[data-keyboard] dialog.roomy:has(.notes > .description:focus)) {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+	}
+
+	:global(:root[data-keyboard] dialog.roomy:has(.notes > .description:focus) > form) {
+		flex: 1;
+		grid-template-rows: auto minmax(4.5rem, 1fr) auto;
+	}
+
+	:global(:root[data-keyboard] dialog.roomy:has(.notes > .description:focus) > header),
+	:global(
+		:root[data-keyboard]
+			dialog.roomy:has(.notes > .description:focus)
+			> form
+			> :not(.notes-label, .notes, .actions)
+	),
+	:global(:root[data-keyboard] .notes:has(> .description:focus) > :not(.description)),
+	:global(:root[data-keyboard] form:has(.notes > .description:focus) > .actions > .delete) {
+		display: none;
+	}
+
+	:global(:root[data-keyboard]) .notes:has(.description:focus) {
+		display: grid;
+	}
+
+	/* The height comes from the box, not from the text. */
+	:global(:root[data-keyboard]) .description:focus {
+		field-sizing: fixed;
+		height: 0;
+		min-height: 100%;
+		max-height: none;
 	}
 
 	.description:focus {

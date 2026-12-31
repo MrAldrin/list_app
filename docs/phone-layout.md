@@ -18,6 +18,17 @@ list, **Add New List** in a room. On a list, the due bell is on its left and
 - Up to two short messages (toasts) show above the bar, clear of suggestions and
   the keyboard. When space is short, only the newest ones show.
 
+## Notes while you write
+
+In **Edit Item**, the notes field uses the space that the keyboard leaves.
+
+- While you write notes with the phone keyboard open, only the notes, **Cancel** and
+  **Save** show. The notes fill the space above the keyboard.
+- When the keyboard closes, everything shows again. A quick pull down on the notes
+  closes it, when the notes are at their top.
+- With the keyboard closed, the notes grow with their text, to at least 12 lines.
+  **Save** stays in view while the form scrolls.
+
 ## The page scrolls inside a box
 
 These pages scroll inside a screen-sized box, not as a whole document. While the

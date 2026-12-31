@@ -132,7 +132,11 @@
 			100% - 1rem - var(--keyboard-top, 0px) - env(safe-area-inset-top) -
 				max(var(--keyboard, 0px), env(safe-area-inset-bottom))
 		);
-		padding: 0.75rem;
+		/* No bottom padding: the actions row brings its own and sticks to the
+		   edge. Browsers measure `sticky` from inside the padding. */
+		padding: 0.75rem 0.75rem 0;
+		/* Keep a focused field clear of the actions row, which stays in view. */
+		scroll-padding-bottom: calc(var(--touch) + 1.25rem);
 	}
 
 	dialog.wide {

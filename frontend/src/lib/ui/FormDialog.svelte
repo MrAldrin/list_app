@@ -53,6 +53,12 @@
 			busy = false;
 		}
 	}
+
+	// A tap on a button moves the focus, which closes the phone keyboard and
+	// moves the button away before the tap ends. Keep the focus where it is.
+	function keepKeyboard(event: MouseEvent) {
+		if (document.documentElement.hasAttribute('data-keyboard')) event.preventDefault();
+	}
 </script>
 
 <Dialog {title} {aside} {onClose} {focusBox} {roomy}>
@@ -60,9 +66,12 @@
 		{@render children()}
 		<div class="actions">
 			{#if leading}{@render leading()}{/if}
-			<button type="button" onclick={onClose}>Cancel</button>
-			<button class={danger ? 'danger' : 'primary'} type="submit" disabled={busy || submitDisabled}
-				>{submitLabel}</button
+			<button type="button" onmousedown={keepKeyboard} onclick={onClose}>Cancel</button>
+			<button
+				class={danger ? 'danger' : 'primary'}
+				type="submit"
+				onmousedown={keepKeyboard}
+				disabled={busy || submitDisabled}>{submitLabel}</button
 			>
 		</div>
 	</form>
@@ -78,6 +87,12 @@
 	.with-leading .actions {
 		align-items: center;
 		justify-content: normal;
-		margin-top: 0.5rem;
+		/* Save stays in view while a long form scrolls. The row has the bottom
+		   padding that the `roomy` dialog leaves out. */
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
+		padding-block: 0.5rem 0.75rem;
+		background: var(--surface);
 	}
 </style>

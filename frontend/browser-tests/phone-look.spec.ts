@@ -128,6 +128,22 @@ async function picturesLook(
 	await shot(page, '10-item-date');
 	await dialog.getByLabel('Due time (optional)').fill('14:00');
 	await shot(page, '10b-item-time');
+	// Long notes with the keyboard closed, then while writing: this engine has no
+	// phone keyboard, so report one; the lower part of the picture stays empty.
+	const notes = dialog.getByRole('textbox', { name: 'Description / Notes' });
+	const short = await notes.inputValue();
+	await notes.fill(Array.from({ length: 20 }, (_, n) => `Step ${n + 1} of the recipe`).join('\n'));
+	await shot(page, '10c-notes-long');
+	const keyboard = (covered: number) =>
+		page.evaluate((covered) => {
+			const height = document.documentElement.clientHeight - covered;
+			Object.defineProperty(visualViewport!, 'height', { value: height, configurable: true });
+			visualViewport!.dispatchEvent(new Event('resize'));
+		}, covered);
+	await keyboard(330);
+	await shot(page, '10d-notes-writing');
+	await keyboard(0);
+	await notes.fill(short);
 	await dialog.getByRole('button', { name: 'Picture 1' }).click();
 	await expect(page.getByRole('img', { name: 'Enlarged' })).toBeVisible();
 	await shot(page, '11-picture-enlarged');

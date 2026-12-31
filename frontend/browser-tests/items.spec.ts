@@ -41,7 +41,15 @@ test('edit item gives name and notes room on a phone', async ({ server, openSess
 	await notes.fill('line\n'.repeat(5));
 	await expect.poll(height).toBeGreaterThan(small);
 	await notes.fill('line\n'.repeat(60));
-	expect(await height()).toBeLessThanOrEqual(240);
+	// At least 12 lines, and Save stays in view.
+	const lines = () =>
+		notes.evaluate((el) => {
+			const style = getComputedStyle(el);
+			const text = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+			return text / parseFloat(style.lineHeight);
+		});
+	expect(await lines()).toBeGreaterThanOrEqual(12);
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
 	await notes.fill('');
 	await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
 
@@ -55,6 +63,90 @@ test('edit item gives name and notes room on a phone', async ({ server, openSess
 	await expect(notes).toHaveValue(`First line
 Second line`);
 });
+
+test(
+	'notes fill the screen above the phone keyboard',
+	{ tag: '@all-engines' },
+	async ({ server, openSession }) => {
+		const page = await openSession('phone', { ...PHONE, viewport: { width: 390, height: 695 } });
+		// A desktop browser has no phone keyboard: report one that leaves 365px.
+		await page.addInitScript(() => {
+			const viewport = Object.assign(new EventTarget(), { height: 695, offsetTop: 0, scale: 1 });
+			Object.defineProperty(window, 'visualViewport', { value: viewport });
+		});
+		const keyboard = (height: number) =>
+			page.evaluate((height) => {
+				Object.assign(visualViewport!, { height });
+				visualViewport!.dispatchEvent(new Event('resize'));
+			}, height);
+		await apiSignIn(page, server);
+		await openList(page, (await apiSeed(page, server, { Food: ['milk'] })).Food, 'Food');
+		await page.getByRole('button', { name: 'milk', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'Edit Item' });
+		const notes = dialog.getByRole('textbox', { name: 'Description / Notes' });
+		const save = dialog.getByRole('button', { name: 'Save' });
+		const others = [
+			dialog.getByRole('heading', { name: 'Edit Item' }),
+			dialog.getByRole('textbox', { name: 'Item Name' }),
+			dialog.getByRole('group', { name: 'Quantity' }),
+			dialog.getByRole('button', { name: 'Picture' }),
+			dialog.getByRole('button', { name: 'Delete Item' })
+		];
+		const expectOthers = async (visible: boolean) => {
+			for (const other of others) await expect(other).toBeVisible({ visible });
+		};
+
+		// The row that sticks to the bottom does not cover the row above it.
+		const quantityRow = await boxOf(dialog.getByRole('group', { name: 'Quantity' }));
+		const deleteButton = await boxOf(dialog.getByRole('button', { name: 'Delete Item' }));
+		expect(deleteButton.y).toBeGreaterThanOrEqual(quantityRow.y + quantityRow.height + 8);
+
+		// The name keeps the normal form.
+		await dialog.getByRole('textbox', { name: 'Item Name' }).focus();
+		await keyboard(365);
+		await expectOthers(true);
+
+		await notes.focus();
+		await expectOthers(false);
+		// Full height from the first line, so nothing moves while typing.
+		const empty = await boxOf(notes);
+		expect(empty.height).toBeGreaterThan(200);
+		await notes.fill('line\n'.repeat(60));
+		expect((await boxOf(notes)).height).toBeCloseTo(empty.height, 0);
+		const row = await boxOf(save);
+		expect(row.y).toBeGreaterThanOrEqual(empty.y + empty.height);
+		expect(row.y + row.height).toBeLessThanOrEqual(365);
+
+		// A pull down scrolls long notes first; at their top it closes the keyboard.
+		const pull = () =>
+			notes.evaluate((el) => {
+				for (const [type, clientY] of [
+					['touchstart', 100],
+					['touchmove', 160]
+				] as const) {
+					const event = new Event(type, { bubbles: true });
+					el.dispatchEvent(Object.assign(event, { touches: [{ clientY }] }));
+				}
+			});
+		await notes.evaluate((el) => (el.scrollTop = 200));
+		await pull();
+		await expect(notes).toBeFocused();
+		await notes.evaluate((el) => (el.scrollTop = 0));
+		await pull();
+		await expect(notes).not.toBeFocused();
+		await keyboard(695);
+		await expectOthers(true);
+
+		// Save works with one tap while the keyboard is open.
+		await notes.focus();
+		await keyboard(365);
+		await expectOthers(false);
+		await notes.fill('Two litres');
+		await save.click();
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('button', { name: 'milk (has notes)' })).toBeVisible();
+	}
+);
 
 test(
 	'suggestion keyboard tab and touch selection',
