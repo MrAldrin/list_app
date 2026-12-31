@@ -46,7 +46,7 @@ export type Palette = {
 	/** Where the colors come from, and under which license. */
 	source: string;
 	license: string;
-	/** Background, surface, text, primary, and three tag colors. */
+	/** Background, surface, text, primary, danger, warning and success. */
 	swatches: Record<Theme, readonly string[]>;
 };
 
@@ -58,8 +58,8 @@ export const PALETTES: readonly Palette[] = [
 	{
 		id: 'classic',
 		swatches: {
-			light: ['#f4f5f7', '#ffffff', '#1f2933', '#2563eb', '#1565c0', '#2e7d32', '#d32f2f'],
-			dark: ['#111418', '#1c2128', '#e6e9ee', '#5b8def', '#64b5f6', '#81c784', '#e57373']
+			light: ['#f4f5f7', '#ffffff', '#1f2933', '#2563eb', '#c62828', '#b45309', '#2e7d32'],
+			dark: ['#111418', '#1c2128', '#e6e9ee', '#5b8def', '#ef5350', '#f0a04b', '#66bb6a']
 		},
 		name: 'Classic',
 		source: 'This app',
@@ -68,8 +68,8 @@ export const PALETTES: readonly Palette[] = [
 	{
 		id: 'nord',
 		swatches: {
-			light: ['#eceff4', '#ffffff', '#2e3440', '#506e92', '#506e92', '#607053', '#a4535b'],
-			dark: ['#2e3440', '#3b4252', '#eceff4', '#88c0d0', '#98b2cc', '#a3be8c', '#d9a0a6']
+			light: ['#eceff4', '#ffffff', '#2e3440', '#506e92', '#a4535b', '#925e4e', '#607053'],
+			dark: ['#2e3440', '#3b4252', '#eceff4', '#88c0d0', '#d9a0a6', '#ebcb8b', '#a3be8c']
 		},
 		name: 'Nord',
 		source: 'https://www.nordtheme.com',
@@ -78,8 +78,8 @@ export const PALETTES: readonly Palette[] = [
 	{
 		id: 'solarized',
 		swatches: {
-			light: ['#fdf6e3', '#eee8d5', '#073642', '#1e6ca4', '#1e6ca4', '#606e00', '#c42d2a'],
-			dark: ['#002b36', '#073642', '#eee8d5', '#4da0da', '#4da0da', '#90a217', '#e87876']
+			light: ['#fdf6e3', '#eee8d5', '#073642', '#1e6ca4', '#c42d2a', '#b34213', '#606e00'],
+			dark: ['#002b36', '#073642', '#eee8d5', '#4da0da', '#e87876', '#bc9417', '#90a217']
 		},
 		name: 'Solarized',
 		source: 'https://ethanschoonover.com/solarized',
@@ -88,8 +88,8 @@ export const PALETTES: readonly Palette[] = [
 	{
 		id: 'gruvbox',
 		swatches: {
-			light: ['#fbf1c7', '#f9f5d7', '#3c3836', '#076678', '#076678', '#746f0d', '#9d0006'],
-			dark: ['#282828', '#3c3836', '#ebdbb2', '#89aa9d', '#89aa9d', '#b8bb26', '#fc7c6d']
+			light: ['#fbf1c7', '#f9f5d7', '#3c3836', '#076678', '#9d0006', '#af3a03', '#746f0d'],
+			dark: ['#282828', '#3c3836', '#ebdbb2', '#89aa9d', '#fc7c6d', '#fabd2f', '#b8bb26']
 		},
 		name: 'Gruvbox',
 		source: 'https://github.com/morhetz/gruvbox',
@@ -98,8 +98,8 @@ export const PALETTES: readonly Palette[] = [
 	{
 		id: 'catppuccin',
 		swatches: {
-			light: ['#eff1f5', '#ffffff', '#4c4f69', '#1d63ee', '#1d63ee', '#317b21', '#d20f39'],
-			dark: ['#1e1e2e', '#313244', '#cdd6f4', '#89b4fa', '#89b4fa', '#a6e3a1', '#f38ba8']
+			light: ['#eff1f5', '#ffffff', '#4c4f69', '#1d63ee', '#d20f39', '#b94908', '#317b21'],
+			dark: ['#1e1e2e', '#313244', '#cdd6f4', '#89b4fa', '#f38ba8', '#fab387', '#a6e3a1']
 		},
 		name: 'Catppuccin',
 		source: 'https://catppuccin.com/palette',
@@ -108,8 +108,8 @@ export const PALETTES: readonly Palette[] = [
 	{
 		id: 'rosepine',
 		swatches: {
-			light: ['#faf4ed', '#fffaf3', '#575279', '#286983', '#286983', '#45767f', '#a2596e'],
-			dark: ['#191724', '#1f1d2e', '#e0def4', '#c4a7e7', '#588ea4', '#9ccfd8', '#eb6f92']
+			light: ['#faf4ed', '#fffaf3', '#575279', '#286983', '#a2596e', '#966421', '#45767f'],
+			dark: ['#191724', '#1f1d2e', '#e0def4', '#c4a7e7', '#eb6f92', '#f6c177', '#9ccfd8']
 		},
 		name: 'Rosé Pine',
 		source: 'https://rosepinetheme.com/palette',

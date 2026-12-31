@@ -32,13 +32,17 @@ function contrast(a: string, b: string): number {
 
 const classicLight = colors(':root');
 const classicDark = { ...classicLight, ...colors(":root[data-theme='dark']") };
-const NAMES = Object.keys(classicLight);
+const isTagColor = (name: string) => name.startsWith('tag-');
+const NAMES = Object.keys(classicLight).filter((name) => !isTagColor(name));
 
-/** A palette's own colors; each block must set every color, so none is borrowed. */
-function palette(selector: string): Record<string, string> {
+/**
+ * A palette's colors with the shared tag colors of its mode. Each block must
+ * set every other color, and no tag color: a tag looks the same in all themes.
+ */
+function palette(selector: string, classic: Record<string, string>): Record<string, string> {
 	const own = colors(selector);
 	expect(Object.keys(own).sort()).toEqual([...NAMES].sort());
-	return own;
+	return { ...classic, ...own };
 }
 
 const modes: [string, () => Record<string, string>][] = PALETTES.flatMap(({ id }) =>
@@ -48,8 +52,8 @@ const modes: [string, () => Record<string, string>][] = PALETTES.flatMap(({ id }
 				['classic dark', () => classicDark]
 			]
 		: [
-				[`${id} light`, () => palette(`:root[data-palette='${id}']`)],
-				[`${id} dark`, () => palette(`:root[data-palette='${id}'][data-theme='dark']`)]
+				[`${id} light`, () => palette(`:root[data-palette='${id}']`, classicLight)],
+				[`${id} dark`, () => palette(`:root[data-palette='${id}'][data-theme='dark']`, classicDark)]
 			]
 );
 const TAGS = ['tag-0', 'tag-1', 'tag-2', 'tag-3', 'tag-4', 'tag-5', 'tag-6'];
@@ -89,7 +93,9 @@ describe('palette swatches', () => {
 					: `:root[data-palette='${entry.id}']${mode === 'dark' ? "[data-theme='dark']" : ''}`;
 			const actual = colors(selector);
 			expect(entry.swatches[mode]).toEqual(
-				['bg', 'surface', 'text', 'primary', 'tag-0', 'tag-1', 'tag-2'].map((key) => actual[key])
+				['bg', 'surface', 'text', 'primary', 'danger', 'warning', 'success'].map(
+					(key) => actual[key]
+				)
 			);
 		}
 	});

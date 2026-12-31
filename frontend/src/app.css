@@ -27,15 +27,17 @@
 	--focus: #2563eb;
 	--shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 
-	/* Tag colors, by the tag's place in the list (NiceGUI's TAG_COLORS):
-	   blue, green, red, orange, purple, teal, pink. Dark enough for 4.5:1 on
-	   the page (app-colors.test.ts checks every pair). */
+	/* Tag colors, by color number: blue, green, red, orange, purple, teal,
+	   pink. A list shares its tag colors, so everyone must see the same color:
+	   there is one light set (here) and one dark set (below), and the color
+	   themes never change them. Each has 4.5:1 on the page of every theme
+	   (app-colors.test.ts checks every pair). */
 	--tag-0: #1565c0;
-	--tag-1: #2e7d32;
-	--tag-2: #d32f2f;
-	--tag-3: #c43e00;
+	--tag-1: #2b762f;
+	--tag-2: #c62a2a;
+	--tag-3: #b14600;
 	--tag-4: #7b1fa2;
-	--tag-5: #00796b;
+	--tag-5: #007567;
 	--tag-6: #c2185b;
 	/* Text on a filled tag. */
 	--tag-text: #ffffff;
@@ -75,20 +77,20 @@
 	--focus: #8ab4f8;
 	--shadow: 0 1px 3px rgb(0 0 0 / 0.5);
 
-	--tag-0: #64b5f6;
+	--tag-0: #6ab7ff;
 	--tag-1: #81c784;
-	--tag-2: #e57373;
+	--tag-2: #ff9088;
 	--tag-3: #ffb74d;
-	--tag-4: #ba68c8;
-	--tag-5: #4db6ac;
-	--tag-6: #f06292;
+	--tag-4: #cfa0ff;
+	--tag-5: #4dd0c0;
+	--tag-6: #ff8ac4;
 	--tag-text: #111418;
 }
 
 /* Color themes (palettes), chosen in the ⋮ menu; the list is PALETTES in
    lib/ui/theme.ts. `data-palette` on <html> picks one; light and dark stay
    `data-theme`. "Classic" is the default above and has no block. Each block
-   sets every color, so a palette never mixes with the classic colors.
+   sets every color except the tag colors, which are the same in all themes.
    Accents are the palette's own, darkened (light) or lightened (dark) only as
    far as 4.5:1 text contrast needs; app-colors.test.ts checks every pair. */
 
@@ -106,14 +108,6 @@
 	--focus: #506e92;
 	--primary-text: #eceff4;
 	--danger-text: #eceff4;
-	--tag-0: #506e92;
-	--tag-1: #607053;
-	--tag-2: #a4535b;
-	--tag-3: #925e4e;
-	--tag-4: #7e6379;
-	--tag-5: #50717b;
-	--tag-6: #7a6a48;
-	--tag-text: #eceff4;
 }
 
 :root[data-palette='nord'][data-theme='dark'] {
@@ -130,14 +124,6 @@
 	--focus: #88c0d0;
 	--primary-text: #2e3440;
 	--danger-text: #2e3440;
-	--tag-0: #98b2cc;
-	--tag-1: #a3be8c;
-	--tag-2: #d9a0a6;
-	--tag-3: #dba391;
-	--tag-4: #c4a6be;
-	--tag-5: #8fbcbb;
-	--tag-6: #ebcb8b;
-	--tag-text: #2e3440;
 }
 
 :root[data-palette='solarized'] {
@@ -154,14 +140,6 @@
 	--focus: #1e6ca4;
 	--primary-text: #fdf6e3;
 	--danger-text: #fdf6e3;
-	--tag-0: #1e6ca4;
-	--tag-1: #606e00;
-	--tag-2: #c42d2a;
-	--tag-3: #b34213;
-	--tag-4: #5d61a9;
-	--tag-5: #1e726c;
-	--tag-6: #ba3072;
-	--tag-text: #fdf6e3;
 }
 
 :root[data-palette='solarized'][data-theme='dark'] {
@@ -178,14 +156,6 @@
 	--focus: #4da0da;
 	--primary-text: #002b36;
 	--danger-text: #002b36;
-	--tag-0: #4da0da;
-	--tag-1: #90a217;
-	--tag-2: #e87876;
-	--tag-3: #db835e;
-	--tag-4: #9195d3;
-	--tag-5: #3ba9a0;
-	--tag-6: #e176aa;
-	--tag-text: #002b36;
 }
 
 :root[data-palette='gruvbox'] {
@@ -202,14 +172,6 @@
 	--focus: #076678;
 	--primary-text: #fbf1c7;
 	--danger-text: #fbf1c7;
-	--tag-0: #076678;
-	--tag-1: #746f0d;
-	--tag-2: #9d0006;
-	--tag-3: #af3a03;
-	--tag-4: #8f3f71;
-	--tag-5: #407755;
-	--tag-6: #966211;
-	--tag-text: #fbf1c7;
 }
 
 :root[data-palette='gruvbox'][data-theme='dark'] {
@@ -226,14 +188,6 @@
 	--focus: #89aa9d;
 	--primary-text: #282828;
 	--danger-text: #282828;
-	--tag-0: #89aa9d;
-	--tag-1: #b8bb26;
-	--tag-2: #fc7c6d;
-	--tag-3: #fe8019;
-	--tag-4: #d68ea2;
-	--tag-5: #8ec07c;
-	--tag-6: #fabd2f;
-	--tag-text: #282828;
 }
 
 :root[data-palette='catppuccin'] {
@@ -250,14 +204,6 @@
 	--focus: #1d63ee;
 	--primary-text: #eff1f5;
 	--danger-text: #eff1f5;
-	--tag-0: #1d63ee;
-	--tag-1: #317b21;
-	--tag-2: #d20f39;
-	--tag-3: #b94908;
-	--tag-4: #8839ef;
-	--tag-5: #13797f;
-	--tag-6: #a1518c;
-	--tag-text: #eff1f5;
 }
 
 :root[data-palette='catppuccin'][data-theme='dark'] {
@@ -274,14 +220,6 @@
 	--focus: #89b4fa;
 	--primary-text: #1e1e2e;
 	--danger-text: #1e1e2e;
-	--tag-0: #89b4fa;
-	--tag-1: #a6e3a1;
-	--tag-2: #f38ba8;
-	--tag-3: #fab387;
-	--tag-4: #cba6f7;
-	--tag-5: #94e2d5;
-	--tag-6: #f5c2e7;
-	--tag-text: #1e1e2e;
 }
 
 :root[data-palette='rosepine'] {
@@ -298,14 +236,6 @@
 	--focus: #286983;
 	--primary-text: #faf4ed;
 	--danger-text: #faf4ed;
-	--tag-0: #286983;
-	--tag-1: #45767f;
-	--tag-2: #a2596e;
-	--tag-3: #966421;
-	--tag-4: #7a6890;
-	--tag-5: #9d5f5c;
-	--tag-6: #575279;
-	--tag-text: #faf4ed;
 }
 
 :root[data-palette='rosepine'][data-theme='dark'] {
@@ -322,14 +252,6 @@
 	--focus: #c4a7e7;
 	--primary-text: #191724;
 	--danger-text: #191724;
-	--tag-0: #588ea4;
-	--tag-1: #9ccfd8;
-	--tag-2: #eb6f92;
-	--tag-3: #f6c177;
-	--tag-4: #c4a7e7;
-	--tag-5: #ebbcba;
-	--tag-6: #e0def4;
-	--tag-text: #191724;
 }
 
 *,

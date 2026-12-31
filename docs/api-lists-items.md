@@ -33,7 +33,8 @@ Part of the [JSON API](api.md). Data shapes and write operations.
 - List `tags` are sorted ignoring case. Item `tags` keep their order.
 - `tag_settings.mode` is `multi` (an item may have several tags) or `single`
   (at most one). `colors` maps a tag to a color number from 0 to 6; a tag not
-  in it has the default color. Show/only-item-tags flags are booleans.
+  in it has the default color. A number looks the same in every color theme;
+  only light and dark mode use different shades. Show/only-item-tags flags are booleans.
 - `hide_done.mode` is `off`, `all`, `age` or `recent`; counts are 1–100,000.
 - `completed_at` is UTC, or `null` when not done or not known (items checked
   before completion times existed).
